@@ -34,9 +34,9 @@ export default function SnowEvent() {
   }, [previewId, boundary, now, refresh]);
   if (!state)
     return (
-      <section className="snow-page">
+      <section className="snow-page snow-experience sm-event">
         <h1>Снежный переполох</h1>
-        <p role="status">
+        <p className="sm-note" role="status">
           {query.isError ? 'Не удалось загрузить событие.' : 'Загружаем событие…'}
         </p>
         {query.isError && (
@@ -50,9 +50,11 @@ export default function SnowEvent() {
     return <SnowEventTeaser startsAt={state.starts_at} now={now} />;
   if (!state.mosaics?.session_version)
     return (
-      <section className="snow-page">
+      <section className="snow-page snow-experience sm-event">
         <h1>Снежный переполох</h1>
-        <p role="status">Событие временно недоступно.</p>
+        <p className="sm-note" role="status">
+          Событие временно недоступно.
+        </p>
         <button type="button" className="se-secondary" onClick={() => void refresh()}>
           Повторить
         </button>

@@ -4,6 +4,7 @@ import { Link, useLocation, useSearchParams } from 'react-router';
 import type { SnowChapter, SnowState } from '@/api/snowEvent';
 import { PreviewBar } from './SnowEventControls';
 import SnowMosaicPicture from './SnowMosaicPicture';
+import { SnowDialog, SnowHeading } from './SnowEventUI';
 import SnowPairs from './SnowPairs';
 import SnowWorldRewards from './SnowWorldRewards';
 import { hasSubscription } from './snowPresentation';
@@ -76,7 +77,6 @@ export default function SnowMosaics({
   const game = useSnowPairs(state, data, preview, tab === 'play', canPlay, refresh);
   const [story, setStory] = useState<SnowChapter | null>(null);
   const [arrival, setArrival] = useState('');
-  const [routeOpen, setRouteOpen] = useState(false);
   const seen = useRef(new Set(data.chapters.filter((item) => item.story).map((item) => item.id)));
   const root = useRef<HTMLElement>(null);
   const nav = useRef<HTMLElement>(null);
@@ -152,6 +152,10 @@ export default function SnowMosaics({
     if (arrival === item.id) setArrival('');
   }
 
+  const chapterLabel = (item: SnowChapter) =>
+    item.kind === 'main'
+      ? `Глава ${planets.findIndex((planet) => planet.id === item.id) + 1} · ${item.planet}`
+      : `Дополнительная глава · ${item.planet}`;
   const freshArrival = data.chapters.find((item) => item.id === arrival && item.story);
   const saved = !!game.saved;
   const best = Math.max(data.best, game.move?.best ?? 0);
@@ -180,7 +184,7 @@ export default function SnowMosaics({
               <span>
                 <strong>{item.planet}</strong>
                 <small>
-                  {item.story ? 'Открыта' : item.id === target?.id ? 'Текущая' : 'Доступна'}
+                  {item.story ? 'Глава открыта' : item.id === target?.id ? 'Текущая' : 'Доступна'}
                 </small>
               </span>
               <span className="sm-step-mark" aria-hidden="true">
@@ -191,8 +195,8 @@ export default function SnowMosaics({
             <div className="sm-route-locked">
               <span className="sm-step">{i + 1}</span>
               <span>
-                <strong>Планета {i + 1}</strong>
-                <small>{i ? `Закрыта · после главы ${i}` : 'Закрыта до старта'}</small>
+                <strong>{item.planet}</strong>
+                <small>Закрыта</small>
               </span>
             </div>
           )}
@@ -248,33 +252,40 @@ export default function SnowMosaics({
 
       {tab === 'mosaics' && (
         <div className="sm-layout">
-          <div className="sm-intro">
-            <p className="sm-kicker">
-              {state.phase === 'finished' ? 'Архив события' : 'Мозаики зимнего путешествия'}
-            </p>
-            <h2>{home ? 'Дорога домой' : (target?.planet ?? 'Путешествие Снежка')}</h2>
-            <p>
-              {home ? 'Уголёк найден. Наш путь отмечен огнями.' : 'Поможем Снежку найти Уголька.'}
-            </p>
-            {target && (
-              <div className="sm-progress">
-                {state.phase === 'active' && (
-                  <p>
-                    <strong>
-                      Ещё {target.total - target.count} {fragments(target.total - target.count)}
-                    </strong>{' '}
-                    до открытия {target.kind === 'bonus' ? 'дополнительной истории' : 'главы'}
-                  </p>
-                )}
-                <progress
-                  max={target.total}
-                  value={target.count}
-                  aria-label={`Мозаика ${target.planet}`}
-                />
-                <small>
-                  {target.count} из {target.total} открыто
-                </small>
-              </div>
+          <div className="sm-illustration" ref={illustration}>
+            <SnowHeading
+              title={chapter?.planet ?? 'Путешествие Снежка'}
+              eyebrow={
+                chapter?.kind === 'main'
+                  ? `Планета ${planets.findIndex((item) => item.id === chapter.id) + 1} из ${planets.length}`
+                  : home
+                    ? 'Дорога домой'
+                    : 'Зимнее путешествие'
+              }
+            >
+              {chapter?.caption ||
+                (home
+                  ? 'Уголёк найден. Путь домой освещают наши огни.'
+                  : 'Поможем Снежку найти Уголька.')}
+            </SnowHeading>
+            {chapter ? (
+              <figure className="sm-world-art">
+                <SnowMosaicPicture key={chapter.id} chapter={chapter} preview={preview} />
+                <figcaption className="sm-progress">
+                  <span>
+                    {chapter.count === chapter.total
+                      ? 'Мозаика собрана'
+                      : `До открытия главы — ${chapter.total - chapter.count} ${fragments(chapter.total - chapter.count)}`}
+                  </span>
+                  <progress
+                    value={chapter.count}
+                    max={chapter.total}
+                    aria-label={`Мозаика планеты ${chapter.planet}`}
+                  />
+                </figcaption>
+              </figure>
+            ) : (
+              <p className="sm-note">Первая планета откроется 1 декабря в 00:00 МСК.</p>
             )}
             {canStart ? (
               <div className="sm-primary">
@@ -286,14 +297,16 @@ export default function SnowMosaics({
                     void game.start();
                   }}
                 >
-                  {saved ? 'Продолжить игру' : best > 0 ? 'Улучшить результат' : 'Играть сегодня'}
+                  {saved ? 'Продолжить игру' : best > 0 ? 'Сыграть ещё раз' : 'Играть сегодня'}
                 </button>
                 <p>
                   {best
-                    ? 'Сегодняшний вклад учтён. Можно улучшить личный результат.'
-                    : home && !target
-                      ? 'Первая партия дня пополнит общий резерв. За игру можно заработать 10–30 снежинок.'
-                      : 'Заверши первую игру дня и открой общий фрагмент. За игру можно заработать 10–30 снежинок и обменять их на время VPN или трафик.'}
+                    ? 'Сегодняшний вклад уже учтён. За новый личный рекорд ты получишь разницу в снежинках.'
+                    : target && chapter?.id !== target.id
+                      ? `Твой сегодняшний вклад откроет фрагмент мозаики «${target.planet}».`
+                      : home && !target
+                        ? 'Первая партия дня пополнит общий резерв. За игру можно заработать 10–30 снежинок.'
+                        : 'Первая завершённая игра дня откроет фрагмент. Собирай снежинки для обмена на дни VPN или трафик.'}
                 </p>
               </div>
             ) : !subscribed && ['active', 'shop_only'].includes(state.phase) ? (
@@ -310,51 +323,27 @@ export default function SnowMosaics({
                 Посмотреть подарки
               </Link>
             ) : null}
-          </div>
-
-          <div className="sm-illustration" ref={illustration}>
-            {freshArrival && (
-              <div className="sm-arrival">
-                <span role="status">Открылась история планеты {freshArrival.planet}</span>
+            {chapter?.story && (
+              <article className="sm-story-card">
+                <div>
+                  <span className="sm-eyebrow">{chapterLabel(chapter)}</span>
+                  <h3>{chapter.title}</h3>
+                </div>
                 <button
                   type="button"
                   className="se-secondary"
-                  onClick={(event) => read(freshArrival, event)}
+                  onClick={(event) => read(chapter, event)}
                 >
-                  Читать
+                  Читать главу
                 </button>
-              </div>
+              </article>
             )}
-            {chapter ? (
-              <>
-                <div className="sm-chapter-heading">
-                  <div>
-                    <h3>
-                      {chapter.title === target?.planet
-                        ? 'Иллюстрация'
-                        : chapter.title || chapter.planet}
-                    </h3>
-                    {chapter.caption && <p>{chapter.caption}</p>}
-                    {chapter.id !== target?.id && !chapter.story && (
-                      <p>
-                        {chapter.count} из {chapter.total} открыто
-                      </p>
-                    )}
-                  </div>
-                  {chapter.story && (
-                    <button
-                      type="button"
-                      className="se-secondary"
-                      onClick={(event) => read(chapter, event)}
-                    >
-                      Прочитать историю
-                    </button>
-                  )}
-                </div>
-                <SnowMosaicPicture key={chapter.id} chapter={chapter} preview={preview} />
-              </>
-            ) : (
-              <p className="sm-note">Первая планета откроется 1 декабря в 00:00 МСК.</p>
+            {freshArrival && freshArrival.id !== chapter?.id && (
+              <div className="sm-arrival" role="status">
+                <Link to={link('mosaics', { planet: freshArrival.id })}>
+                  Открылась глава · {freshArrival.planet} →
+                </Link>
+              </div>
             )}
             {home && (
               <section className="sm-home-lights">
@@ -376,18 +365,13 @@ export default function SnowMosaics({
           </div>
 
           <aside className="sm-route" aria-label="Маршрут семи планет">
-            <h3 className="sm-route-desktop">Маршрут · {completed.length} из 7 открыты</h3>
-            <button
-              className="sm-route-toggle se-secondary"
-              type="button"
-              aria-expanded={routeOpen}
-              aria-controls="sm-route-list"
-              onClick={() => setRouteOpen(!routeOpen)}
-            >
-              Маршрут · {completed.length} из 7 открыты{' '}
-              <span aria-hidden="true">{routeOpen ? '−' : '+'}</span>
-            </button>
-            <div id="sm-route-list" className="sm-route-content" data-expanded={routeOpen}>
+            <header className="sm-route-head">
+              <h3>Путь Снежка</h3>
+              <small>
+                Открыто {completed.length} из {planets.length}
+              </small>
+            </header>
+            <div>
               {route}
               {bonuses.length > 0 && (
                 <details className="sm-rules">
@@ -440,14 +424,18 @@ export default function SnowMosaics({
       )}
       {tab === 'mine' && (
         <section className="sm-timeline">
-          <h2>Мой путь</h2>
+          <SnowHeading title="Мой путь">
+            {data.personal_contributions
+              ? 'Здесь собраны твои находки за время путешествия.'
+              : 'Твой дневник начнётся с первой завершённой игры.'}
+          </SnowHeading>
           <dl className="sm-personal">
             <div>
               <dt>Игровых дней</dt>
               <dd>{data.personal_days.filter((day) => day.best > 0).length}</dd>
             </div>
             <div>
-              <dt>Общих вкладов</dt>
+              <dt>Моих вкладов в путешествие</dt>
               <dd>{data.personal_contributions}</dd>
             </div>
             <div>
@@ -459,17 +447,14 @@ export default function SnowMosaics({
               <dd>{state.progress.receipts.length}</dd>
             </div>
           </dl>
-          {data.personal_contributions === 0 && (
-            <p>Заверши первую игру, чтобы добавить вклад и начать свою историю.</p>
-          )}
           {data.chapters.some((item) => data.personal_chapters[item.id] > 0 && item.unlocked) && (
             <ul className="sm-my-chapters">
               {data.chapters
                 .filter((item) => data.personal_chapters[item.id] > 0 && item.unlocked)
                 .map((item) => (
                   <li key={item.id}>
-                    {item.planet} · {data.personal_chapters[item.id]}{' '}
-                    {fragments(data.personal_chapters[item.id])}
+                    <Link to={link('mosaics', { planet: item.id })}>{item.planet}</Link> ·{' '}
+                    {data.personal_chapters[item.id]} {fragments(data.personal_chapters[item.id])}
                   </li>
                 ))}
             </ul>
@@ -507,31 +492,31 @@ export default function SnowMosaics({
           if (!value) setStory(null);
         }}
       >
-        <Dialog.Portal>
-          <Dialog.Overlay className="snow-event-overlay" />
-          <Dialog.Content
-            className="snow-dialog snow-event-dialog sm-story"
-            aria-describedby={undefined}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              if (storyTrigger.current?.isConnected) storyTrigger.current.focus();
-              else nav.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
-            }}
+        {currentStory?.story && (
+          <SnowDialog
+            title={currentStory.title}
+            eyebrow={chapterLabel(currentStory)}
+            reader
+            returnTo={() =>
+              storyTrigger.current?.isConnected
+                ? storyTrigger.current
+                : (nav.current?.querySelector<HTMLElement>('[aria-current="page"]') ?? null)
+            }
           >
-            <div className="sm-story-heading">
-              <Dialog.Title>{currentStory?.title}</Dialog.Title>
-              <Dialog.Close className="sw-close" aria-label="Закрыть рассказ">
-                ×
-              </Dialog.Close>
-            </div>
-            <div className="sm-story-text">
-              {currentStory?.story?.split('\n\n').map((paragraph) => (
-                <p key={paragraph}>{paragraph}</p>
-              ))}
-            </div>
-            <Dialog.Close className="se-secondary">Закрыть рассказ</Dialog.Close>
-          </Dialog.Content>
-        </Dialog.Portal>
+            <article className="sm-story-text">
+              {currentStory.caption && <p className="sm-story-caption">{currentStory.caption}</p>}
+              {currentStory.story
+                .trim()
+                .split(/\n\s*\n/)
+                .map((paragraph, index, all) => (
+                  <p key={index} className={index === all.length - 2 ? 'sm-story-turn' : undefined}>
+                    {paragraph}
+                  </p>
+                ))}
+            </article>
+            <Dialog.Close className="se-secondary">Вернуться к мозаике</Dialog.Close>
+          </SnowDialog>
+        )}
       </Dialog.Root>
     </section>
   );

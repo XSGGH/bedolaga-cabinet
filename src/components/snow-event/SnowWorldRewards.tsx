@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { snowApi, snowError, type SnowReward, type SnowState } from '@/api/snowEvent';
 import { hasSubscription } from './snowPresentation';
 import { giftNames } from './snowGiftNames';
+import { SnowDialog, SnowHeading } from './SnowEventUI';
 import { gameDays } from './snowGrammar';
 
 type GiftView = 'shop' | 'personal' | 'received';
@@ -83,6 +84,7 @@ export default function SnowWorldRewards({
   view: GiftView;
   changeView: (view: GiftView) => void;
 }) {
+  const giftTrigger = useRef<HTMLButtonElement | null>(null);
   const [selected, setSelected] = useState<SnowReward | null>(null);
   const [opened, setOpened] = useState<{
     reward: SnowReward;
@@ -97,15 +99,14 @@ export default function SnowWorldRewards({
   ] as const;
   return (
     <section className="se-panel sw-gift-shop" aria-labelledby="sw-gifts-title">
-      <div className="se-section-heading">
-        <div>
-          <h2 id="sw-gifts-title">Подарки</h2>
-        </div>
-        <GiftVisual variant={3} className="sv4-shop-sign" />
+      <div className="sm-shop-heading">
+        <SnowHeading id="sw-gifts-title" title="Подарки">
+          Дни подписки и трафик за снежинки из игры.
+        </SnowHeading>
+        <p className="sm-wallet">
+          В кошельке <strong>{state.progress.balance} ❄</strong>
+        </p>
       </div>
-      <p className="sv3-shop-intro">
-        Твои снежинки <strong>{state.progress.balance} ❄</strong>
-      </p>
       {state.phase === 'shop_only' && <p>Обмен открыт до 8 января, 00:00 МСК.</p>}
       {state.phase === 'finished' && <p>Обмен завершён. Полученные подарки сохранены.</p>}
       <nav className="sw-tabs sv3-gift-tabs" aria-label="Подарки события">
@@ -218,7 +219,8 @@ export default function SnowWorldRewards({
                   <button
                     type="button"
                     className={status === 'owned' ? 'se-success' : ''}
-                    onClick={() => {
+                    onClick={(event) => {
+                      giftTrigger.current = event.currentTarget;
                       if (status === 'owned' || status === 'delivery') changeView('received');
                       else setSelected({ ...reward, name });
                     }}
@@ -238,6 +240,7 @@ export default function SnowWorldRewards({
           state={state}
           preview={preview}
           onClose={() => setSelected(null)}
+          returnTo={() => giftTrigger.current}
           onError={refresh}
           onSuccess={(receipt) => {
             setOpened({
@@ -255,33 +258,32 @@ export default function SnowWorldRewards({
           if (!value) setOpened(null);
         }}
       >
-        <Dialog.Portal>
-          <Dialog.Overlay className="snow-event-overlay" />
-          <Dialog.Content className="snow-dialog snow-event-dialog sv3-gift-unboxing">
-            <Dialog.Title>{opened?.pending ? 'Подарок оформлен' : 'Подарок получен'}</Dialog.Title>
-            <Dialog.Description>
-              {opened?.pending
-                ? 'Статус доставки появится в «Полученных».'
-                : 'Подробности сохранены в «Полученных».'}
-            </Dialog.Description>
-            <div className="sv4-unbox-art">
-              <GiftVisual rewardId={opened?.reward.id} cost={opened?.reward.cost} />
-            </div>
-            <h3>{opened?.reward.name}</h3>
-            {opened?.option && <p className="sv3-unbox-reward">{opened.option}</p>}
-            <button
-              type="button"
-              className="se-button"
-              onClick={() => {
-                setOpened(null);
-                changeView('received');
-              }}
-            >
-              Посмотреть полученные
-            </button>
-            <Dialog.Close className="sw-small-button">Закрыть</Dialog.Close>
-          </Dialog.Content>
-        </Dialog.Portal>
+        <SnowDialog
+          title={opened?.pending ? 'Подарок оформлен' : 'Подарок получен'}
+          className="sv3-gift-unboxing"
+          returnTo={() => giftTrigger.current}
+        >
+          <Dialog.Description>
+            {opened?.pending
+              ? 'Статус доставки появится в «Полученных».'
+              : 'Подробности сохранены в «Полученных».'}
+          </Dialog.Description>
+          <div className="sv4-unbox-art">
+            <GiftVisual rewardId={opened?.reward.id} cost={opened?.reward.cost} />
+          </div>
+          <h3>{opened?.reward.name}</h3>
+          {opened?.option && <p className="sv3-unbox-reward">{opened.option}</p>}
+          <button
+            type="button"
+            className="se-button"
+            onClick={() => {
+              setOpened(null);
+              changeView('received');
+            }}
+          >
+            Посмотреть полученные
+          </button>
+        </SnowDialog>
       </Dialog.Root>
     </section>
   );
@@ -293,6 +295,7 @@ function GiftDialog({
   preview,
   onClose,
   onError,
+  returnTo,
   onSuccess,
 }: {
   reward: SnowReward;
@@ -300,6 +303,7 @@ function GiftDialog({
   preview?: string;
   onClose: () => void;
   onError: () => void;
+  returnTo: () => HTMLElement | null;
   onSuccess: (receipt: SnowState['progress']['receipts'][number]) => void;
 }) {
   const suitable = state.subscriptions.filter((sub) =>
@@ -323,154 +327,142 @@ function GiftDialog({
         if (!open && !busy) onClose();
       }}
     >
-      <Dialog.Portal>
-        <Dialog.Overlay className="snow-event-overlay" />
-        <Dialog.Content
-          className="snow-dialog snow-event-dialog sw-gift-dialog"
-          onEscapeKeyDown={(e) => {
-            if (busy) e.preventDefault();
-          }}
-          onPointerDownOutside={(e) => {
-            if (busy) e.preventDefault();
+      <SnowDialog className="sw-gift-dialog" title={reward.name} busy={busy} returnTo={returnTo}>
+        <GiftVisual rewardId={reward.id} cost={reward.cost} className="sv4-gift-dialog-art" />
+        <Dialog.Description>
+          {reward.description.replace(/Один (подарок|вариант) на выбор\.?/gi, '').trim()}
+        </Dialog.Description>
+        {suitable.length > 1 && (
+          <label className="snow-field">
+            К какой подписке добавить
+            <select
+              value={subscriptionId}
+              disabled={busy}
+              onChange={(e) => {
+                setSubscriptionId(Number(e.target.value));
+                const next = optionsFor(
+                  reward,
+                  suitable.find((item) => item.id === Number(e.target.value)),
+                );
+                setOption(
+                  next.some((item) => item.kind === option) ? option : (next[0]?.kind ?? ''),
+                );
+              }}
+            >
+              {suitable.map((sub) => (
+                <option key={sub.id} value={sub.id}>
+                  {sub.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {!!reward.options?.length && (
+          <>
+            {available.length === 1 ? (
+              <p className="sw-gift-choice">{available[0].name}</p>
+            ) : (
+              available.length > 1 && (
+                <fieldset className="sw-gift-choice">
+                  <legend>Выбери подарок</legend>
+                  {available.map((o) => (
+                    <label key={o.kind}>
+                      <input
+                        type="radio"
+                        name="snow-gift-option"
+                        value={o.kind}
+                        checked={option === o.kind}
+                        disabled={busy}
+                        onChange={() => setOption(o.kind)}
+                      />
+                      <span>{o.name}</span>
+                    </label>
+                  ))}
+                </fieldset>
+              )
+            )}
+            {!available.length && (
+              <p className="snow-error">Для этой подписки нет подходящего варианта.</p>
+            )}
+          </>
+        )}
+        {option === 'traffic' && (
+          <p className="sw-traffic-policy">
+            Трафик действует 30 дней. При смене тарифа неиспользованный остаток сгорит.
+          </p>
+        )}
+        {option === 'hours' && <p>Время прибавится к сроку подписки. Деньги не спишутся.</p>}
+        {!!reward.snow && (
+          <p>Ещё +{reward.snow} снежинок в кошелёк. Общая цель от этого бонуса не увеличится.</p>
+        )}
+        <p className="snow-purchase-total">
+          <span>Спишем снежинок</span>
+          <strong>{reward.cost} ❄</strong>
+        </p>
+        {giftState(state, reward) !== 'available' && (
+          <p className="sw-fine-print">
+            {giftState(state, reward) === 'insufficient'
+              ? `Не хватает ${Math.max(0, reward.cost - state.progress.balance)} снежинок.`
+              : giftState(state, reward) === 'subscription'
+                ? 'Для получения нужна активная подписка.'
+                : giftState(state, reward) === 'owned'
+                  ? 'Этот подарок уже получен. Его можно найти в истории.'
+                  : giftState(state, reward) === 'delivery'
+                    ? 'Этот подарок уже оформлен и доставляется.'
+                    : giftState(state, reward) === 'personal'
+                      ? `Откроется после ${gameDays(reward.threshold || 0)}.`
+                      : giftState(state, reward) === 'community'
+                        ? `Общая цель: ${reward.threshold} ❄. Нужно заработать 100 личных снежинок.`
+                        : giftState(state, reward) === 'closed'
+                          ? state.phase === 'finished'
+                            ? 'Обмен подарков завершён.'
+                            : 'Лавка откроется 1 декабря.'
+                          : 'Для этой подписки нет подходящего варианта.'}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="snow-error">
+            {error}
+          </p>
+        )}
+        <button
+          type="button"
+          className="se-button"
+          disabled={busy || !valid || giftState(state, reward) !== 'available'}
+          onClick={async () => {
+            if (lock.current || giftState(state, reward) !== 'available') return;
+            lock.current = true;
+            setBusy(true);
+            setError('');
+            try {
+              const receipt = await snowApi.action<SnowState['progress']['receipts'][number]>(
+                'claim',
+                {
+                  reward_id: reward.id,
+                  request_id: requestId.current,
+                  subscription_id: subscriptionId,
+                  option,
+                  ...(preview ? { preview_revision: state.preview_revision ?? '' } : {}),
+                },
+                preview,
+              );
+              onSuccess(receipt);
+              onClose();
+            } catch (e) {
+              setError(snowError(e));
+              onError();
+            } finally {
+              lock.current = false;
+              setBusy(false);
+            }
           }}
         >
-          <Dialog.Title>{reward.name}</Dialog.Title>
-          <GiftVisual rewardId={reward.id} cost={reward.cost} className="sv4-gift-dialog-art" />
-          <Dialog.Description>
-            {reward.description.replace(/Один (подарок|вариант) на выбор\.?/gi, '').trim()}
-          </Dialog.Description>
-          {suitable.length > 1 && (
-            <label className="snow-field">
-              К какой подписке добавить
-              <select
-                value={subscriptionId}
-                disabled={busy}
-                onChange={(e) => {
-                  setSubscriptionId(Number(e.target.value));
-                  const next = optionsFor(
-                    reward,
-                    suitable.find((item) => item.id === Number(e.target.value)),
-                  );
-                  setOption(
-                    next.some((item) => item.kind === option) ? option : (next[0]?.kind ?? ''),
-                  );
-                }}
-              >
-                {suitable.map((sub) => (
-                  <option key={sub.id} value={sub.id}>
-                    {sub.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {!!reward.options?.length && (
-            <>
-              {available.length === 1 ? (
-                <p className="sw-gift-choice">{available[0].name}</p>
-              ) : (
-                available.length > 1 && (
-                  <fieldset className="sw-gift-choice">
-                    <legend>Выбери подарок</legend>
-                    {available.map((o) => (
-                      <label key={o.kind}>
-                        <input
-                          type="radio"
-                          name="snow-gift-option"
-                          value={o.kind}
-                          checked={option === o.kind}
-                          disabled={busy}
-                          onChange={() => setOption(o.kind)}
-                        />
-                        <span>{o.name}</span>
-                      </label>
-                    ))}
-                  </fieldset>
-                )
-              )}
-              {!available.length && (
-                <p className="snow-error">Для этой подписки нет подходящего варианта.</p>
-              )}
-            </>
-          )}
-          {option === 'traffic' && (
-            <p className="sw-traffic-policy">
-              Трафик действует 30 дней. При смене тарифа неиспользованный остаток сгорит.
-            </p>
-          )}
-          {option === 'hours' && <p>Время прибавится к сроку подписки. Деньги не спишутся.</p>}
-          {!!reward.snow && (
-            <p>Ещё +{reward.snow} снежинок в кошелёк. Общая цель от этого бонуса не увеличится.</p>
-          )}
-          <p className="snow-purchase-total">
-            <span>Спишем снежинок</span>
-            <strong>{reward.cost} ❄</strong>
-          </p>
-          {giftState(state, reward) !== 'available' && (
-            <p className="sw-fine-print">
-              {giftState(state, reward) === 'insufficient'
-                ? `Не хватает ${Math.max(0, reward.cost - state.progress.balance)} снежинок.`
-                : giftState(state, reward) === 'subscription'
-                  ? 'Для получения нужна активная подписка.'
-                  : giftState(state, reward) === 'owned'
-                    ? 'Этот подарок уже получен. Его можно найти в истории.'
-                    : giftState(state, reward) === 'delivery'
-                      ? 'Этот подарок уже оформлен и доставляется.'
-                      : giftState(state, reward) === 'personal'
-                        ? `Откроется после ${gameDays(reward.threshold || 0)}.`
-                        : giftState(state, reward) === 'community'
-                          ? `Общая цель: ${reward.threshold} ❄. Нужно заработать 100 личных снежинок.`
-                          : giftState(state, reward) === 'closed'
-                            ? state.phase === 'finished'
-                              ? 'Обмен подарков завершён.'
-                              : 'Лавка откроется 1 декабря.'
-                            : 'Для этой подписки нет подходящего варианта.'}
-            </p>
-          )}
-          {error && (
-            <p role="alert" className="snow-error">
-              {error}
-            </p>
-          )}
-          <button
-            type="button"
-            className="se-button"
-            disabled={busy || !valid || giftState(state, reward) !== 'available'}
-            onClick={async () => {
-              if (lock.current || giftState(state, reward) !== 'available') return;
-              lock.current = true;
-              setBusy(true);
-              setError('');
-              try {
-                const receipt = await snowApi.action<SnowState['progress']['receipts'][number]>(
-                  'claim',
-                  {
-                    reward_id: reward.id,
-                    request_id: requestId.current,
-                    subscription_id: subscriptionId,
-                    option,
-                    ...(preview ? { preview_revision: state.preview_revision ?? '' } : {}),
-                  },
-                  preview,
-                );
-                onSuccess(receipt);
-                onClose();
-              } catch (e) {
-                setError(snowError(e));
-                onError();
-              } finally {
-                lock.current = false;
-                setBusy(false);
-              }
-            }}
-          >
-            {busy ? 'Выдаём подарок…' : 'Подтвердить получение'}
-          </button>
-          <button type="button" className="sw-small-button" disabled={busy} onClick={onClose}>
-            Отмена
-          </button>
-        </Dialog.Content>
-      </Dialog.Portal>
+          {busy ? 'Выдаём подарок…' : 'Подтвердить получение'}
+        </button>
+        <button type="button" className="sw-small-button" disabled={busy} onClick={onClose}>
+          Отмена
+        </button>
+      </SnowDialog>
     </Dialog.Root>
   );
 }

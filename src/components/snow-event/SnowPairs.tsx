@@ -1,3 +1,4 @@
+import { SnowHeading } from './SnowEventUI';
 import type { MosaicState } from '@/api/snowEvent';
 import type { useSnowPairs } from './useSnowPairs';
 
@@ -25,7 +26,11 @@ export default function SnowPairs({
   const status = attempt?.status ?? data.attempt_end;
   return (
     <div className="sm-play">
-      <h2>Найди пару</h2>
+      <SnowHeading title="Найди пару">
+        {playing
+          ? 'Открывай по две карточки и запоминай рисунки.'
+          : 'Собери шесть пар зимних находок, чтобы помочь Снежку.'}
+      </SnowHeading>
       <div className="sm-game-stats">
         <span>
           Попыток осталось: <strong>{3 - used}</strong>
@@ -39,7 +44,7 @@ export default function SnowPairs({
       ) : playing ? (
         <>
           <div className="sm-game-stats">
-            <span role="timer" aria-live="off">
+            <span role="timer" aria-live="off" aria-label="Активное время игры">
               {Math.floor(elapsed)} / 180 сек.
             </span>
             <span>Пары: {attempt.matched.length / 2} / 6</span>
@@ -54,6 +59,7 @@ export default function SnowPairs({
                   type="button"
                   key={i}
                   className={symbol ? 'sm-card sm-card-open' : 'sm-card'}
+                  data-matched={attempt.matched.includes(i) || undefined}
                   aria-disabled={!!(busy || retry || symbol || game.mismatch)}
                   aria-label={
                     symbol
@@ -70,7 +76,7 @@ export default function SnowPairs({
             })}
           </div>
           <button type="button" className="se-secondary" onClick={game.pause}>
-            Приостановить и сохранить
+            Сохранить и выйти на паузу
           </button>
         </>
       ) : (
