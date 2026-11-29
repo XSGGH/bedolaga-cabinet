@@ -12,6 +12,7 @@ import { giftNames } from './snowGiftNames';
 import { nounFor } from './snowGrammar';
 import { useSnowPairs } from './useSnowPairs';
 import { useSnowViewport } from './useSnowViewport';
+import { SnowConstellation, SnowTracks, snowRemark } from './SnowAtmosphere';
 
 const tabs = [
   ['mosaics', 'Мозаики'],
@@ -81,6 +82,11 @@ export default function SnowMosaics({
   const game = useSnowPairs(state, data, preview, tab === 'play', canPlay, refresh);
   const [story, setStory] = useState<SnowChapter | null>(null);
   const [arrival, setArrival] = useState('');
+  const [reveal, setReveal] = useState('');
+  const [newPlanet, setNewPlanet] = useState('');
+  const visited = useRef(
+    new Set(data.chapters.filter((item) => item.unlocked).map((item) => item.id)),
+  );
   const seen = useRef(new Set(data.chapters.filter((item) => item.story).map((item) => item.id)));
   const root = useRef<HTMLElement>(null);
   const nav = useRef<HTMLElement>(null);
@@ -134,11 +140,21 @@ export default function SnowMosaics({
 
   useEffect(() => {
     for (const item of data.chapters) {
+      if (item.unlocked && !visited.current.has(item.id)) {
+        visited.current.add(item.id);
+        setNewPlanet(item.id);
+      }
       if (!item.story || seen.current.has(item.id)) continue;
       seen.current.add(item.id);
       setArrival(item.id);
+      setReveal(item.id);
     }
   }, [data.chapters]);
+  useEffect(() => {
+    if (!reveal) return;
+    const timer = window.setTimeout(() => setReveal(''), 1500);
+    return () => window.clearTimeout(timer);
+  }, [reveal]);
   const currentStory = data.chapters.find((item) => item.id === story?.id && item.story);
 
   function link(nextTab: typeof tab, options?: { planet?: string; view?: string }) {
@@ -284,9 +300,18 @@ export default function SnowMosaics({
                   : 'Поможем Снежку найти Уголька.')}
             </SnowHeading>
             {chapter ? (
-              <figure className="sm-world-art">
+              <figure
+                className="sm-world-art"
+                data-world={chapter.id}
+                data-reveal={reveal === chapter.id || undefined}
+              >
                 <SnowMosaicPicture key={chapter.id} chapter={chapter} preview={preview} />
                 <figcaption className="sm-progress">
+                  {reveal === chapter.id && (
+                    <span className="sm-chapter-magic" role="status">
+                      Ещё одна история ожила!
+                    </span>
+                  )}
                   <div className="sm-journey-progress">
                     <span className="sm-eyebrow">{chapter.planet} · общая мозаика</span>
                     <strong>
@@ -317,6 +342,11 @@ export default function SnowMosaics({
               </figure>
             ) : (
               <p className="sm-note">Первая планета откроется 1 декабря в 00:00 МСК.</p>
+            )}
+            {chapter && snowRemark(chapter, newPlanet === chapter.id) && (
+              <p className="sm-snow-remark">
+                <span>Снежок</span> {snowRemark(chapter, newPlanet === chapter.id)}
+              </p>
             )}
             {canStart ? (
               <div className="sm-primary">
@@ -376,9 +406,14 @@ export default function SnowMosaics({
               </article>
             )}
             {freshArrival && freshArrival.id !== chapter?.id && (
-              <div className="sm-arrival" role="status">
+              <div
+                className="sm-arrival"
+                role="status"
+                data-reveal={reveal === freshArrival.id || undefined}
+              >
                 <Link to={link('mosaics', { planet: freshArrival.id })}>
-                  Открылась глава · {freshArrival.planet} →
+                  {reveal === freshArrival.id ? 'Ещё одна история ожила!' : 'Открылась глава'} ·{' '}
+                  {freshArrival.planet} →
                 </Link>
               </div>
             )}
@@ -408,6 +443,10 @@ export default function SnowMosaics({
                 Открыто {completed.length} из {planets.length}
               </small>
             </header>
+            <div className="sm-route-sky">
+              <SnowConstellation planets={planets} target={target?.id} />
+              <SnowTracks />
+            </div>
             <div>
               {route}
               {bonuses.length > 0 && (

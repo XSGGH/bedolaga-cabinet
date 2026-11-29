@@ -124,6 +124,9 @@ export default function SnowPairs({
           )}
           {result && (
             <section className="sm-result" role="status">
+              <p className="sm-snow-remark">
+                <span>Снежок</span> «Спасибо! С тобой идти по звёздам гораздо веселее».
+              </p>
               <span className="sm-eyebrow">Все шесть пар собраны</span>
               <strong>
                 {result.earned
