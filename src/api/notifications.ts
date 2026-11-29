@@ -1,6 +1,7 @@
 import apiClient from './client';
 
 export interface NotificationSettings {
+  snow_game_reminders_enabled?: boolean;
   subscription_expiry_enabled: boolean;
   subscription_expiry_days: number;
   traffic_warning_enabled: boolean;
@@ -12,6 +13,7 @@ export interface NotificationSettings {
 }
 
 export interface NotificationSettingsUpdate {
+  snow_game_reminders_enabled?: boolean;
   subscription_expiry_enabled?: boolean;
   subscription_expiry_days?: number;
   traffic_warning_enabled?: boolean;

@@ -600,7 +600,7 @@ export default function SnowMosaics({
               className="se-secondary"
               to={link('gifts', latestGift ? { view: 'received' } : undefined)}
             >
-              {latestGift ? 'Посмотреть чеки' : 'В лавку подарков'}
+              {latestGift ? 'История подарков' : 'В лавку подарков'}
             </Link>
           </section>
         </section>

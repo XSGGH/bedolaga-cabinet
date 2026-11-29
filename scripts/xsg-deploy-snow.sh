@@ -7,7 +7,7 @@ bot=${XSG_BOT_DIR:-/home/user1/remnawave-bedolaga-telegram-bot}
 cabinet=${XSG_CABINET_DIR:-/home/user1/bedolaga-cabinet}
 cabinet_ref=${XSG_CABINET_REF:-docs/snowstorm-redesign-plan}
 cabinet_commit=${XSG_CABINET_COMMIT:-}
-bot_ref=be1250b8fb0175d49b8d26efe4a95079b2a5edc9
+bot_ref=d3bb9a2b0269665d1ef1feed1b0f722f9fcd777a
 backup_root=/root/xsg-snow-backups
 
 restore_bot_source() {
@@ -17,7 +17,7 @@ restore_bot_source() {
         else
             # Only fixed event-owned paths from our validated manifest.
             case "$relative" in
-                app/database/snow_event_models.py|app/services/snow_planets.py|app/services/snow_mosaics.py|app/services/snow_mosaic_context.py|resources/snow-mosaics/niveya/*.webp|resources/snow-mosaics/solaria/*.webp|resources/snow-mosaics/orida/*.webp|resources/snow-mosaics/marena/*.webp|resources/snow-mosaics/lioris/*.webp|resources/snow-mosaics/efiria/*.webp|resources/snow-mosaics/domira/*.webp|app/services/snow_event.py|app/services/snow_event_rewards.py|app/services/snow_world.py|app/services/snow_world_actions.py|app/services/snow_games.py|app/services/snow_quazar.py|app/cabinet/routes/snow_event.py|scripts/xsg-snow-schema.py)
+                app/database/snow_event_models.py|app/services/snow_planets.py|app/services/snow_mosaics.py|app/services/snow_mosaic_context.py|resources/snow-mosaics/niveya/*.webp|resources/snow-mosaics/solaria/*.webp|resources/snow-mosaics/orida/*.webp|resources/snow-mosaics/marena/*.webp|resources/snow-mosaics/lioris/*.webp|resources/snow-mosaics/efiria/*.webp|resources/snow-mosaics/domira/*.webp|app/services/snow_event.py|app/services/snow_event_rewards.py|app/services/snow_world.py|app/services/snow_world_actions.py|app/services/snow_games.py|app/services/snow_quazar.py|app/services/snow_reminders.py|app/services/snow_reminder_texts.py|app/cabinet/routes/snow_event.py|scripts/xsg-snow-schema.py)
                     rm -f -- "$bot/$relative" || return 1 ;;
                 *) echo "Refusing to remove unknown path: $relative"; return 1 ;;
             esac
@@ -138,6 +138,7 @@ printf '%s\n' "$bot_ref" > "$backup/bot-target"
 for relative in app/database/snow_event_models.py app/services/snow_event.py app/services/snow_event_rewards.py \
     app/services/snow_world.py app/services/snow_world_actions.py app/services/snow_games.py app/services/snow_quazar.py \
     app/services/snow_mosaics.py app/services/snow_planets.py app/services/snow_mosaic_context.py \
+    app/services/snow_reminders.py app/services/snow_reminder_texts.py \
     app/cabinet/routes/snow_event.py scripts/xsg-snow-overlay.py scripts/xsg-snow-schema.py scripts/xsg-snow-integration.json; do
     mkdir -p "$backup/payload/$(dirname "$relative")"
     g "$bot" show "$bot_ref:$relative" > "$backup/payload/$relative"

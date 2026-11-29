@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { LuSnowflake as Snowflake, LuSparkles as Sparkles, LuGift as Gift } from 'react-icons/lu';
 import { snowApi, snowError, type SnowReward, type SnowState } from '@/api/snowEvent';
 import { hasSubscription } from './snowPresentation';
 import { giftNames } from './snowGiftNames';
@@ -163,7 +164,14 @@ export default function SnowWorldRewards({
             aria-pressed={tab === key}
             onClick={() => changeView(key)}
           >
-            {name}
+            {key === 'shop' ? (
+              <Snowflake aria-hidden="true" />
+            ) : key === 'personal' ? (
+              <Sparkles aria-hidden="true" />
+            ) : (
+              <Gift aria-hidden="true" />
+            )}
+            <span>{name}</span>
           </button>
         ))}
       </nav>
@@ -235,21 +243,18 @@ export default function SnowWorldRewards({
                 </div>
                 <div className="sm-gift-action">
                   <strong>{reward.cost ? `${reward.cost} ❄` : 'Без обмена'}</strong>
-                  <button
-                    type="button"
-                    className={status === 'available' ? 'se-button' : 'se-secondary'}
-                    onClick={(event) => {
-                      giftTrigger.current = event.currentTarget;
-                      if (hasReceipt) changeView('received');
-                      else setSelected({ ...reward, name });
-                    }}
-                  >
-                    {hasReceipt
-                      ? 'К чекам'
-                      : status === 'available'
-                        ? 'Получить подарок'
-                        : 'Подробнее'}
-                  </button>
+                  {!hasReceipt && (
+                    <button
+                      type="button"
+                      className={status === 'available' ? 'se-button' : 'se-secondary'}
+                      onClick={(event) => {
+                        giftTrigger.current = event.currentTarget;
+                        setSelected({ ...reward, name });
+                      }}
+                    >
+                      {status === 'available' ? 'Получить подарок' : 'Подробнее'}
+                    </button>
+                  )}
                 </div>
               </article>
             );

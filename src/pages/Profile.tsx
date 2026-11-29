@@ -243,7 +243,8 @@ export default function Profile() {
 
   const updateNotificationsMutation = useMutation({
     mutationFn: notificationsApi.updateSettings,
-    onSuccess: () => {
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['notification-settings'], updated);
       queryClient.invalidateQueries({ queryKey: ['notification-settings'] });
     },
   });
@@ -740,6 +741,30 @@ export default function Profile() {
                   </div>
 
                   {/* News */}
+                  <div className="flex items-center justify-between gap-4 border-t border-dark-800/50 pt-6">
+                    <div className="min-w-0">
+                      <p id="snow-reminder-label" className="font-medium text-dark-100">
+                        Напоминания об игре
+                      </p>
+                      <p id="snow-reminder-description" className="text-sm text-dark-400">
+                        Напомним в 20:00, если ты ещё не сыграл сегодня.
+                      </p>
+                    </div>
+                    <Switch
+                      aria-labelledby="snow-reminder-label"
+                      aria-describedby="snow-reminder-description"
+                      checked={notificationSettings.snow_game_reminders_enabled ?? true}
+                      disabled={updateNotificationsMutation.isPending}
+                      onCheckedChange={(checked) =>
+                        handleNotificationToggle('snow_game_reminders_enabled', checked)
+                      }
+                    />
+                  </div>
+                  {updateNotificationsMutation.isError && (
+                    <p role="alert" className="text-sm text-error">
+                      Не удалось сохранить настройку уведомлений. Попробуй ещё раз.
+                    </p>
+                  )}
                   <div className="flex items-center justify-between border-t border-dark-800/50 pt-6">
                     <div>
                       <p className="font-medium text-dark-100">{t('profile.notifications.news')}</p>
