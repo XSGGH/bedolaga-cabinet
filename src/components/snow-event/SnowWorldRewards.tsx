@@ -4,7 +4,7 @@ import { snowApi, snowError, type SnowReward, type SnowState } from '@/api/snowE
 import { hasSubscription } from './snowPresentation';
 import { giftNames } from './snowGiftNames';
 import { SnowDialog, SnowHeading } from './SnowEventUI';
-import { gameDays } from './snowGrammar';
+import { gameDays, nounFor } from './snowGrammar';
 
 type GiftView = 'shop' | 'personal' | 'received';
 
@@ -27,6 +27,18 @@ const giftArtByCost: Record<number, number> = {
   490: 7,
   720: 8,
 };
+// Visible artwork bounds in the 1254px atlas, including a soft-edge margin.
+const giftFrames = [
+  [62, 51, 304, 333],
+  [426, 22, 397, 379],
+  [898, 11, 272, 397],
+  [37, 425, 321, 371],
+  [465, 432, 316, 366],
+  [840, 449, 389, 322],
+  [37, 824, 367, 401],
+  [459, 811, 294, 405],
+  [810, 806, 429, 415],
+];
 function GiftVisual({
   rewardId,
   cost,
@@ -41,12 +53,19 @@ function GiftVisual({
   const index =
     (cost === undefined ? undefined : giftArtByCost[cost]) ??
     (rewardId ? [...rewardId].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 9 : variant) % 9;
+  const [x, y, width, height] = giftFrames[index];
+  const size = Math.max(width, height);
   return (
-    <span
-      aria-hidden="true"
-      className={`sv4-gift-emblem ${className}`}
-      style={{ backgroundPosition: `${(index % 3) * 50}% ${Math.floor(index / 3) * 50}%` }}
-    />
+    <span aria-hidden="true" className={`sv4-gift-emblem sm-gift-art ${className}`}>
+      <span
+        style={{
+          width: `${(100 * width) / size}%`,
+          height: `${(100 * height) / size}%`,
+          backgroundSize: `${125400 / width}% ${125400 / height}%`,
+          backgroundPosition: `${(100 * x) / (1254 - width)}% ${(100 * y) / (1254 - height)}%`,
+        }}
+      />
+    </span>
   );
 }
 
@@ -54,6 +73,33 @@ function eligible(state: SnowState, reward: SnowReward) {
   return state.subscriptions.some((sub) =>
     reward.options?.some((o) => (o.kind === 'hours' ? !sub.daily : sub.traffic)),
   );
+}
+
+function availability(state: SnowState, reward: SnowReward, status: ReturnType<typeof giftState>) {
+  switch (status) {
+    case 'available':
+      return '';
+    case 'delivery':
+      return 'Оформлен · доставляем';
+    case 'owned':
+      return 'Получен';
+    case 'closed':
+      return state.phase === 'finished' ? 'Обмен завершён' : 'Обмен откроется 1 декабря';
+    case 'subscription':
+      return 'Нужна активная подписка';
+    case 'personal':
+      return `Цель: ${gameDays(reward.threshold ?? 0)} с победой`;
+    case 'community':
+      return (state.world?.total ?? 0) < (reward.threshold ?? 0)
+        ? `Общая цель: ${reward.threshold} ❄`
+        : 'Нужно заработать 100 личных снежинок';
+    case 'ineligible':
+      return 'Нет подходящей подписки';
+    case 'insufficient': {
+      const missing = reward.cost - state.progress.balance;
+      return `Не хватает ${missing} ${nounFor(missing, 'снежинки', 'снежинок', 'снежинок')}`;
+    }
+  }
 }
 export function giftState(state: SnowState, reward: SnowReward) {
   const receipt = state.progress.receipts.find((r) => r.reward_id === reward.id);
@@ -118,7 +164,6 @@ export default function SnowWorldRewards({
             onClick={() => changeView(key)}
           >
             {name}
-            {key === 'received' ? ` · ${state.progress.receipts.length}` : ''}
           </button>
         ))}
       </nav>
@@ -151,6 +196,7 @@ export default function SnowWorldRewards({
                           : 'Подарок получен'}
                     </small>
                     {receipt.option && <p>{receipt.option.name}</p>}
+                    {!!receipt.snow && <p>+{receipt.snow} ❄ в кошелёк</p>}
                   </div>
                   <strong>{receipt.cost ? `${receipt.cost} ❄` : 'Подарок'}</strong>
                 </article>
@@ -164,68 +210,45 @@ export default function SnowWorldRewards({
           )}
         </div>
       ) : (
-        <div className="sw-gift-list">
-          {rewards.map((reward, index) => {
-            const status = giftState(state, reward),
-              name = giftNames[reward.id] || reward.name;
-            const labels: Record<string, string> = {
-              available: 'Получить награду',
-              delivery: 'Оформлено · доставляем',
-              owned: '✓ Уже получено',
-              closed: state.phase === 'finished' ? 'Обмен завершён' : 'Откроется 1 декабря',
-              subscription: 'Нужна активная подписка',
-              personal: `После ${gameDays(reward.threshold || 0)}`,
-              community:
-                (state.world?.total || 0) < (reward.threshold || 0)
-                  ? `Общая цель: ${reward.threshold?.toLocaleString('ru')} ❄`
-                  : 'Нужно 100 личных снежинок',
-              ineligible: 'Нет подходящей подписки',
-              insufficient: `Ещё ${reward.cost - state.progress.balance} ❄`,
-            };
-            const options = (reward.options || []).filter(
-              (o) =>
-                o.kind !== 'traffic' ||
-                state.subscriptions.some((sub) => sub.traffic) ||
-                !hasSubscription(state),
+        <div className="sm-catalog">
+          {!rewards.length && <p>В этой категории пока нет подарков.</p>}
+          {rewards.map((reward) => {
+            const status = giftState(state, reward);
+            const name = giftNames[reward.id] || reward.name;
+            const suitableOptions = (reward.options ?? []).filter((option) =>
+              state.subscriptions.some((sub) => optionsFor(reward, sub).includes(option)),
             );
+            const options = suitableOptions.length ? suitableOptions : (reward.options ?? []);
+            const hasReceipt = status === 'owned' || status === 'delivery';
             return (
-              <article
-                className={`sw-gift sw-gift-${status} ${reward.cost >= 720 ? 'sv3-gift-grand' : reward.cost >= 275 ? 'sv3-gift-rare' : ''}`}
-                key={reward.id}
-                data-reward={reward.id}
-              >
-                <div className="sv3-gift-open">
-                  <span className={`sv3-gift-art sv3-gift-art-${index % 3}`}>
-                    <GiftVisual rewardId={reward.id} cost={reward.cost} />
-                  </span>
-                  <h3>
-                    {name}
-                    {reward.cost >= 720 && (
-                      <small className="sv3-gift-rarity">Главный сундук</small>
-                    )}
-                    {reward.cost >= 275 && reward.cost < 720 && (
-                      <small className="sv3-gift-rarity">Особенный подарок</small>
-                    )}
-                  </h3>
-                </div>
-                <div className="sw-gift-copy">
+              <article className="sm-gift-row" key={reward.id} data-reward={reward.id}>
+                <GiftVisual rewardId={reward.id} cost={reward.cost} />
+                <div>
+                  <h3>{name}</h3>
                   <p>
+                    {options.length > 1 && 'На выбор: '}
                     {options.map((o) => o.name).join(' или ')}
                     {reward.snow ? `${options.length ? ' + ' : ''}${reward.snow} снежинок` : ''}
+                    {!options.length && !reward.snow && reward.description}
                   </p>
+                  {status !== 'available' && <small>{availability(state, reward, status)}</small>}
                 </div>
-                <div className="sw-gift-footer">
-                  <strong>{reward.cost ? `${reward.cost} ❄` : 'Подарок'}</strong>
+                <div className="sm-gift-action">
+                  <strong>{reward.cost ? `${reward.cost} ❄` : 'Без обмена'}</strong>
                   <button
                     type="button"
-                    className={status === 'owned' ? 'se-success' : ''}
+                    className={status === 'available' ? 'se-button' : 'se-secondary'}
                     onClick={(event) => {
                       giftTrigger.current = event.currentTarget;
-                      if (status === 'owned' || status === 'delivery') changeView('received');
+                      if (hasReceipt) changeView('received');
                       else setSelected({ ...reward, name });
                     }}
                   >
-                    {labels[status]}
+                    {hasReceipt
+                      ? 'К чекам'
+                      : status === 'available'
+                        ? 'Получить подарок'
+                        : 'Подробнее'}
                   </button>
                 </div>
               </article>
@@ -309,12 +332,16 @@ function GiftDialog({
   const suitable = state.subscriptions.filter((sub) =>
     reward.options?.some((o) => (o.kind === 'hours' ? !sub.daily : sub.traffic)),
   );
-  const [subscriptionId, setSubscriptionId] = useState(suitable[0]?.id ?? 0);
-  const sub = state.subscriptions.find((s) => s.id === subscriptionId);
+  const [selectedId, setSubscriptionId] = useState(suitable[0]?.id ?? 0);
+  const sub = suitable.find((s) => s.id === selectedId) ?? suitable[0];
+  const subscriptionId = sub?.id ?? 0;
   const available = optionsFor(reward, sub);
-  const [option, setOption] = useState<string>(
+  const [preferredOption, setOption] = useState<string>(
     available.find((o) => o.kind === 'hours')?.kind || available[0]?.kind || '',
   );
+  const option =
+    available.find((item) => item.kind === preferredOption)?.kind ?? available[0]?.kind ?? '';
+  const status = giftState(state, reward);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const lock = useRef(false);
@@ -332,6 +359,11 @@ function GiftDialog({
         <Dialog.Description>
           {reward.description.replace(/Один (подарок|вариант) на выбор\.?/gi, '').trim()}
         </Dialog.Description>
+        {suitable.length === 1 && (
+          <p>
+            Подписка: <strong>{sub?.name}</strong>
+          </p>
+        )}
         {suitable.length > 1 && (
           <label className="snow-field">
             К какой подписке добавить
@@ -360,7 +392,9 @@ function GiftDialog({
         {!!reward.options?.length && (
           <>
             {available.length === 1 ? (
-              <p className="sw-gift-choice">{available[0].name}</p>
+              <p className="sw-gift-choice">
+                Для этой подписки: <strong>{available[0].name}</strong>
+              </p>
             ) : (
               available.length > 1 && (
                 <fieldset className="sw-gift-choice">
@@ -381,9 +415,6 @@ function GiftDialog({
                 </fieldset>
               )
             )}
-            {!available.length && (
-              <p className="snow-error">Для этой подписки нет подходящего варианта.</p>
-            )}
           </>
         )}
         {option === 'traffic' && (
@@ -399,26 +430,8 @@ function GiftDialog({
           <span>Спишем снежинок</span>
           <strong>{reward.cost} ❄</strong>
         </p>
-        {giftState(state, reward) !== 'available' && (
-          <p className="sw-fine-print">
-            {giftState(state, reward) === 'insufficient'
-              ? `Не хватает ${Math.max(0, reward.cost - state.progress.balance)} снежинок.`
-              : giftState(state, reward) === 'subscription'
-                ? 'Для получения нужна активная подписка.'
-                : giftState(state, reward) === 'owned'
-                  ? 'Этот подарок уже получен. Его можно найти в истории.'
-                  : giftState(state, reward) === 'delivery'
-                    ? 'Этот подарок уже оформлен и доставляется.'
-                    : giftState(state, reward) === 'personal'
-                      ? `Откроется после ${gameDays(reward.threshold || 0)}.`
-                      : giftState(state, reward) === 'community'
-                        ? `Общая цель: ${reward.threshold} ❄. Нужно заработать 100 личных снежинок.`
-                        : giftState(state, reward) === 'closed'
-                          ? state.phase === 'finished'
-                            ? 'Обмен подарков завершён.'
-                            : 'Лавка откроется 1 декабря.'
-                          : 'Для этой подписки нет подходящего варианта.'}
-          </p>
+        {status !== 'available' && (
+          <p className="sw-fine-print">{availability(state, reward, status)}</p>
         )}
         {error && (
           <p role="alert" className="snow-error">
@@ -428,9 +441,9 @@ function GiftDialog({
         <button
           type="button"
           className="se-button"
-          disabled={busy || !valid || giftState(state, reward) !== 'available'}
+          disabled={busy || !valid || status !== 'available'}
           onClick={async () => {
-            if (lock.current || giftState(state, reward) !== 'available') return;
+            if (lock.current || !valid || status !== 'available') return;
             lock.current = true;
             setBusy(true);
             setError('');

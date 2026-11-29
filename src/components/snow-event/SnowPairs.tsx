@@ -1,4 +1,6 @@
 import { SnowHeading } from './SnowEventUI';
+import { nounFor } from './snowGrammar';
+import { Link } from 'react-router';
 import type { MosaicState } from '@/api/snowEvent';
 import type { useSnowPairs } from './useSnowPairs';
 
@@ -15,15 +17,28 @@ export default function SnowPairs({
   game,
   data,
   unavailable,
+  mosaicUrl,
+  giftsUrl,
 }: {
   game: ReturnType<typeof useSnowPairs>;
   data: MosaicState;
   unavailable: string;
+  mosaicUrl: (id?: string) => string;
+  giftsUrl: string;
 }) {
   const { attempt, saved, elapsed, busy, retry, move } = game;
   const playing = attempt && !attempt.finished && ['ready', 'active'].includes(attempt.status);
-  const used = Math.max(data.attempts_used, Number(attempt?.status === 'active'));
+  const used = game.used;
   const status = attempt?.status ?? data.attempt_end;
+  const remaining = Math.max(0, 180 - Math.floor(elapsed));
+  const clock = [Math.floor(remaining / 60), remaining % 60]
+    .map((value) => String(value).padStart(2, '0'))
+    .join(':');
+  const result = move && status === 'completed' && !saved ? move : null;
+  const destination = result?.destination;
+  const chapter = destination?.mosaic_id
+    ? data.chapters.find((item) => item.id === destination.mosaic_id && item.unlocked)
+    : undefined;
   return (
     <div className="sm-play">
       <SnowHeading title="Найди пару">
@@ -33,7 +48,7 @@ export default function SnowPairs({
       </SnowHeading>
       <div className="sm-game-stats">
         <span>
-          Попыток осталось: <strong>{3 - used}</strong>
+          Новых попыток сегодня: <strong>{Math.max(0, 3 - used)}</strong>
         </span>
         <span>
           Лучший результат сегодня: <strong>{Math.max(data.best, move?.best ?? 0)} ❄</strong>
@@ -43,34 +58,55 @@ export default function SnowPairs({
         <p className="sm-note">{unavailable}</p>
       ) : playing ? (
         <>
-          <div className="sm-game-stats">
-            <span role="timer" aria-live="off" aria-label="Активное время игры">
-              {Math.floor(elapsed)} / 180 сек.
-            </span>
-            <span>Пары: {attempt.matched.length / 2} / 6</span>
-            <span>Ошибки: {attempt.errors}</span>
-          </div>
+          <dl className="sm-round">
+            <div>
+              <dt>Осталось</dt>
+              <dd role="timer" aria-live="off">
+                {clock}
+              </dd>
+            </div>
+            <div>
+              <dt>Пары</dt>
+              <dd>{attempt.matched.length / 2} / 6</dd>
+            </div>
+            <div>
+              <dt>Ошибки</dt>
+              <dd>{attempt.errors}</dd>
+            </div>
+          </dl>
           <div className="sm-board" aria-busy={busy}>
             {attempt.cards.map((card, i) => {
               const value = card ?? game.mismatch?.[i];
               const symbol = value ? cards[value] : undefined;
+              const matched = attempt.matched.includes(i);
+              const wrong = !!game.mismatch?.[i];
               return (
                 <button
                   type="button"
                   key={i}
                   className={symbol ? 'sm-card sm-card-open' : 'sm-card'}
-                  data-matched={attempt.matched.includes(i) || undefined}
+                  data-matched={matched || undefined}
+                  data-wrong={wrong || undefined}
                   aria-disabled={!!(busy || retry || symbol || game.mismatch)}
                   aria-label={
                     symbol
-                      ? `${symbol[1]}${attempt.matched.includes(i) ? ', пара найдена' : ''}`
+                      ? `Карточка ${i + 1}, ${symbol[1]}${matched ? ', пара найдена' : wrong ? ', разные рисунки' : ', открыта'}`
                       : `Открыть карточку ${i + 1}`
                   }
                   onClick={() => {
                     if (!symbol && !busy && !retry && !game.mismatch) void game.flip(i);
                   }}
                 >
-                  <span aria-hidden="true">{symbol?.[0] ?? '✦'}</span>
+                  {symbol ? (
+                    <span className="sm-card-face" aria-hidden="true">
+                      {symbol[0]}
+                    </span>
+                  ) : (
+                    <span className="sm-card-back" aria-hidden="true">
+                      ❄
+                    </span>
+                  )}
+                  {matched && <small aria-hidden="true">✓</small>}
                 </button>
               );
             })}
@@ -86,19 +122,43 @@ export default function SnowPairs({
               Активное время попытки закончилось.
             </p>
           )}
-          {data.best >= 30 && <p>Сегодня уже набран максимум снежинок.</p>}
+          {result && (
+            <section className="sm-result" role="status">
+              <span className="sm-eyebrow">Все шесть пар собраны</span>
+              <strong>
+                {result.earned
+                  ? `+${result.earned} ${nounFor(result.earned, 'снежинка', 'снежинки', 'снежинок')}`
+                  : `Рекорд дня: ${result.best} ❄`}
+              </strong>
+              <p>
+                {destination?.kind === 'reserve'
+                  ? 'Снежку будет светлее по пути домой. Твой вклад пополнил общий резерв.'
+                  : destination
+                    ? `Снежок нашёл ещё один фрагмент ${chapter ? `мозаики «${chapter.planet}»` : destination.kind === 'bonus' ? 'бонусной мозаики' : 'общей мозаики'} благодаря тебе.`
+                    : 'Сегодня ты уже помог Снежку. Твой первый вклад за день сохранён.'}
+              </p>
+              {!result.earned && (
+                <p>
+                  Сегодняшний лучший результат сохранён. Дополнительных снежинок за эту партию нет.
+                </p>
+              )}
+              <Link className="se-button" to={destination ? mosaicUrl(chapter?.id) : giftsUrl}>
+                {destination ? 'К общему путешествию' : 'Посмотреть подарки'}
+              </Link>
+            </section>
+          )}
           <button
             type="button"
-            className="se-button"
+            className={result ? 'se-secondary' : 'se-button'}
             disabled={busy || (!saved && !retry && used >= 3)}
             onClick={() => void game.start()}
           >
             {busy
               ? 'Загружаем партию…'
-              : saved
-                ? 'Продолжить игру'
-                : retry
-                  ? 'Проверить результат'
+              : retry
+                ? 'Проверить результат'
+                : saved
+                  ? 'Продолжить игру'
                   : used >= 3
                     ? 'Попытки закончились'
                     : data.best > 0
@@ -106,20 +166,6 @@ export default function SnowPairs({
                       : 'Играть сегодня'}
           </button>
         </>
-      )}
-      {move && status !== 'timeout' && (
-        <section className="sm-success sm-result" role="status">
-          <strong>{move.earned ? `+${move.earned} снежинок` : 'Лучший результат сохранён'}</strong>
-          <p>
-            {move.destination?.kind === 'reserve'
-              ? 'Твой вклад пополнил резерв дороги домой.'
-              : move.destination?.kind === 'bonus'
-                ? 'Ты открыл фрагмент дополнительной мозаики.'
-                : move.destination?.kind === 'main'
-                  ? 'Ты открыл один общий фрагмент.'
-                  : 'Общий вклад за сегодня уже учтён.'}
-          </p>
-        </section>
       )}
       {game.error && (
         <p role="alert" className="snow-error">

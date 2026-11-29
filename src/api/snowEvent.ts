@@ -77,6 +77,7 @@ export interface SnowProgress {
     test: boolean;
     status?: string;
     after_end?: string;
+    snow?: number;
     option?: { kind: 'traffic' | 'hours'; value: number; name: string } | null;
   }[];
 }

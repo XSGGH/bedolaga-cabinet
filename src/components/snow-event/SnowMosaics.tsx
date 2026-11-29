@@ -8,6 +8,8 @@ import { SnowDialog, SnowHeading } from './SnowEventUI';
 import SnowPairs from './SnowPairs';
 import SnowWorldRewards from './SnowWorldRewards';
 import { hasSubscription } from './snowPresentation';
+import { giftNames } from './snowGiftNames';
+import { nounFor } from './snowGrammar';
 import { useSnowPairs } from './useSnowPairs';
 
 const tabs = [
@@ -159,7 +161,11 @@ export default function SnowMosaics({
   const freshArrival = data.chapters.find((item) => item.id === arrival && item.story);
   const saved = !!game.saved;
   const best = Math.max(data.best, game.move?.best ?? 0);
-  const canStart = canPlay && (saved || (best < 30 && data.attempts_used < 3));
+  const canStart = canPlay && (saved || game.retry || (best < 30 && game.used < 3));
+  const myChapters = data.chapters.filter(
+    (item) => item.unlocked && data.personal_chapters[item.id] > 0,
+  );
+  const latestGift = state.progress.receipts[state.progress.receipts.length - 1];
   const subscriptionLabel =
     state.subscription === 'expired' ? 'Продлить подписку' : 'Оформить подписку';
   const subscriptionAction = preview ? (
@@ -297,7 +303,13 @@ export default function SnowMosaics({
                     void game.start();
                   }}
                 >
-                  {saved ? 'Продолжить игру' : best > 0 ? 'Сыграть ещё раз' : 'Играть сегодня'}
+                  {game.retry
+                    ? 'Проверить последний ход'
+                    : saved
+                      ? 'Продолжить игру'
+                      : best > 0
+                        ? 'Сыграть ещё раз'
+                        : 'Играть сегодня'}
                 </button>
                 <p>
                   {best
@@ -402,7 +414,15 @@ export default function SnowMosaics({
           </details>
         </div>
       )}
-      {tab === 'play' && <SnowPairs game={game} data={data} unavailable={unavailable} />}
+      {tab === 'play' && (
+        <SnowPairs
+          game={game}
+          data={data}
+          unavailable={unavailable}
+          mosaicUrl={(planet) => link('mosaics', { planet })}
+          giftsUrl={link('gifts')}
+        />
+      )}
       {tab === 'gifts' && (
         <>
           {!subscribed && ['active', 'shop_only'].includes(state.phase) && (
@@ -424,65 +444,101 @@ export default function SnowMosaics({
       )}
       {tab === 'mine' && (
         <section className="sm-timeline">
-          <SnowHeading title="Мой путь">
-            {data.personal_contributions
-              ? 'Здесь собраны твои находки за время путешествия.'
-              : 'Твой дневник начнётся с первой завершённой игры.'}
-          </SnowHeading>
-          <dl className="sm-personal">
-            <div>
-              <dt>Игровых дней</dt>
-              <dd>{data.personal_days.filter((day) => day.best > 0).length}</dd>
-            </div>
-            <div>
-              <dt>Моих вкладов в путешествие</dt>
-              <dd>{data.personal_contributions}</dd>
-            </div>
-            <div>
-              <dt>Снежинок заработано в игре</dt>
-              <dd>{data.personal_earned}</dd>
-            </div>
-            <div>
-              <dt>Подарков оформлено</dt>
-              <dd>{state.progress.receipts.length}</dd>
-            </div>
-          </dl>
-          {data.chapters.some((item) => data.personal_chapters[item.id] > 0 && item.unlocked) && (
-            <ul className="sm-my-chapters">
-              {data.chapters
-                .filter((item) => data.personal_chapters[item.id] > 0 && item.unlocked)
-                .map((item) => (
+          <header className="sm-journal-intro">
+            <SnowHeading title="Мой путь" eyebrow="Дневник путешественника">
+              {data.personal_contributions
+                ? 'Каждая первая победа дня помогает Снежку двигаться дальше.'
+                : canPlay
+                  ? 'Найди шесть пар в первой игре. Твоя победа поможет Снежку в путешествии.'
+                  : 'Здесь сохраняется твой вклад в путешествие Снежка.'}
+            </SnowHeading>
+            <dl className="sm-log-totals">
+              <div>
+                <dt>Дней с победой</dt>
+                <dd>{data.personal_days.filter((day) => day.best > 0).length}</dd>
+              </div>
+              <div>
+                <dt>Твоих фрагментов</dt>
+                <dd>{data.personal_contributions - data.personal_reserve}</dd>
+              </div>
+              <div>
+                <dt>Заработано в игре</dt>
+                <dd>{data.personal_earned} ❄</dd>
+              </div>
+            </dl>
+            {canPlay && (saved || !data.personal_days.length) && (
+              <Link className="se-secondary" to={link('play')}>
+                {saved ? 'К сохранённой партии' : 'К первой игре'}
+              </Link>
+            )}
+          </header>
+          {myChapters.length > 0 && (
+            <section className="sm-log-section">
+              <h3>Твои фрагменты в мозаиках</h3>
+              <ul className="sm-my-chapters">
+                {myChapters.map((item) => (
                   <li key={item.id}>
-                    <Link to={link('mosaics', { planet: item.id })}>{item.planet}</Link> ·{' '}
-                    {data.personal_chapters[item.id]} {fragments(data.personal_chapters[item.id])}
+                    <Link to={link('mosaics', { planet: item.id })}>
+                      {item.planet}
+                      <span>
+                        {data.personal_chapters[item.id]}{' '}
+                        {fragments(data.personal_chapters[item.id])} ›
+                      </span>
+                    </Link>
                   </li>
                 ))}
-            </ul>
+              </ul>
+            </section>
+          )}
+          {data.personal_reserve > 0 && (
+            <p>Твой вклад в резерв дороги домой: {data.personal_reserve}.</p>
           )}
           {data.personal_days.length > 0 && (
             <details className="sm-rules">
-              <summary>Игры по датам</summary>
-              <ul>
+              <summary>Дневник игр</summary>
+              <ul className="sm-log-days">
                 {data.personal_days
                   .slice()
                   .reverse()
                   .map((day) => (
                     <li key={day.date}>
-                      <time dateTime={day.date}>{day.date.split('-').reverse().join('.')}</time>
-                      {' · '}
-                      {day.best > 0
-                        ? `Лучший результат: ${day.best} ❄`
-                        : day.date === state.today && saved
-                          ? 'Партия сохранена'
-                          : 'Игра не завершена'}
+                      <time dateTime={day.date}>
+                        {new Date(day.date).toLocaleDateString('ru-RU', {
+                          day: 'numeric',
+                          month: 'long',
+                          timeZone: 'UTC',
+                        })}
+                      </time>
+                      <span>
+                        {day.best > 0
+                          ? `Лучший результат: ${day.best} ❄`
+                          : day.attempts
+                            ? 'Без победы'
+                            : 'Без ходов'}
+                        <small>
+                          {day.attempts} {nounFor(day.attempts, 'попытка', 'попытки', 'попыток')}
+                          {day.date === state.today && saved && ' · Партия сохранена'}
+                        </small>
+                      </span>
                     </li>
                   ))}
               </ul>
             </details>
           )}
-          <Link className="se-secondary" to={link('gifts', { view: 'received' })}>
-            Полученные подарки
-          </Link>
+          <section className="sm-log-section">
+            <h3>Мои подарки</h3>
+            <p>
+              {latestGift
+                ? `${latestGift.status === 'sync_pending' ? 'Доставляем' : 'Последний подарок'}: ${giftNames[latestGift.reward_id] || latestGift.name}.`
+                : 'Пока здесь пусто. В лавке можно посмотреть награды за участие.'}
+            </p>
+            <Link
+              className="se-secondary"
+              to={link('gifts', latestGift ? { view: 'received' } : undefined)}
+            >
+              {latestGift ? 'Посмотреть чеки' : 'В лавку подарков'}
+            </Link>
+          </section>
         </section>
       )}
 

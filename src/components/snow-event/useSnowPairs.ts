@@ -10,7 +10,7 @@ import {
   type SnowState,
 } from '@/api/snowEvent';
 
-type PendingMove = { attempt_id: string; index: number; request_id: string };
+type PendingMove = { attempt_id: string; index: number; request_id: string; slot?: number };
 const sessionInterval = 5000;
 
 function pendingMove(key: string): PendingMove | null {
@@ -51,6 +51,11 @@ export function useSnowPairs(
   const [error, setError] = useState('');
   const [retry, setRetry] = useState<PendingMove | null>(() => pendingMove(pendingKey));
   const [elapsed, setElapsed] = useState(0);
+  // The summary and the move arrive independently. Only accepted first flips
+  // advance this floor; resuming or replaying an existing slot never does.
+  const slot = useRef<{ id: string; number: number } | null>(null);
+  const [confirmedUsed, setConfirmedUsed] = useState(data.attempts_used);
+  const [lastSession, setLastSession] = useState<(SnowAttempt & { slot?: number }) | null>(null);
   const remember = (pending: PendingMove | null) => {
     setRetry(pending);
     try {
@@ -136,6 +141,14 @@ export function useSnowPairs(
   const commit = useCallback((next: SnowAttempt) => {
     owned.current = next;
     setAttempt(next);
+    setLastSession({
+      ...next,
+      slot: slot.current?.id === next.id ? slot.current.number : undefined,
+    });
+    if (next.status !== 'ready' && slot.current?.id === next.id) {
+      const used = slot.current.number;
+      setConfirmedUsed((previous) => Math.max(previous, used));
+    }
     setElapsed(next.elapsed);
   }, []);
 
@@ -175,26 +188,24 @@ export function useSnowPairs(
 
   const playMove = async (pending: PendingMove, current?: SnowAttempt) => {
     const result = await send<SnowMove>('flip', {
-      ...pending,
+      attempt_id: pending.attempt_id,
+      index: pending.index,
+      request_id: pending.request_id,
       revision: current?.session_revision ?? 0,
     });
     remember(null);
-    commit(
-      !result.attempt.finished &&
-        current &&
-        result.attempt.session_revision !== current.session_revision
-        ? {
-            ...current,
-            ...result.attempt,
-            elapsed: current.elapsed,
-            session_revision: current.session_revision,
-            status: current.status,
-          }
-        : result.attempt,
-    );
-    if (result.attempt.finished) {
+    // A replay from before resume has the old lease. The resumed snapshot
+    // already contains that move, and possibly later moves from another tab.
+    const replay = current && result.attempt.session_revision < current.session_revision;
+    if (!current && !result.attempt.finished) {
+      await refresh();
+      return;
+    }
+    commit(replay ? current : result.attempt);
+    if (!replay && result.attempt.status === 'completed') {
       setMove(result);
     } else if (
+      !replay &&
       result.first !== undefined &&
       !result.match &&
       result.symbol &&
@@ -241,7 +252,12 @@ export function useSnowPairs(
         return;
       const saved = fresh.mosaics.attempt;
       if (retry && retry.attempt_id !== saved?.id) {
-        await playMove(retry);
+        if (!saved && (retry.slot === undefined || retry.slot === fresh.mosaics.attempts_used)) {
+          await playMove(retry);
+          return;
+        }
+        remember(null);
+        setError('Состояние игры обновилось. Проверь сегодняшние попытки.');
         return;
       }
       const current = saved
@@ -250,6 +266,10 @@ export function useSnowPairs(
             revision: saved.session_revision,
           })
         : await send<SnowAttempt>('start', { used: fresh.mosaics.attempts_used });
+      slot.current = {
+        id: current.id,
+        number: fresh.mosaics.attempts_used + Number(!saved || saved.status === 'ready'),
+      };
       commit(current);
       setMove(null);
       if (retry?.attempt_id === current.id && !current.finished) await playMove(retry, current);
@@ -274,6 +294,7 @@ export function useSnowPairs(
             attempt_id: current.id,
             index,
             request_id: crypto.randomUUID(),
+            slot: slot.current?.number,
           });
     if (!pending) return;
     remember(pending);
@@ -290,6 +311,17 @@ export function useSnowPairs(
     }
   };
 
+  const summary = data.attempt;
+  const sameSlot = lastSession?.id === summary?.id;
+  const saved = summary
+    ? sameSlot && lastSession?.finished
+      ? null
+      : summary
+    : lastSession &&
+        !lastSession.finished &&
+        (!data.attempt_end || data.attempts_used < (lastSession.slot ?? 0))
+      ? lastSession
+      : null;
   return {
     attempt,
     elapsed,
@@ -301,6 +333,7 @@ export function useSnowPairs(
     start,
     flip,
     pause,
-    saved: data.attempt ?? (attempt && !attempt.finished ? attempt : null),
+    saved,
+    used: Math.max(data.attempts_used, confirmedUsed),
   };
 }
