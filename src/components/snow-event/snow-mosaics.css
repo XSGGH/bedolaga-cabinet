@@ -900,19 +900,38 @@
   background: #22222b;
 }
 .sm-nav > a {
-  min-height: 44px;
-  padding: 4px;
-  display: grid;
-  place-items: center;
+  min-width: 0;
+  min-height: 58px;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   color: var(--se-muted);
-  font-size: 13px;
+  font-size: 11px;
+  line-height: 1.3;
   text-align: center;
-  border-radius: 7px;
-  overflow-wrap: anywhere;
+  border-radius: 12px;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+.sm-nav > a svg {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  color: var(--text-secondary);
+}
+.sm-nav > a span {
+  white-space: nowrap;
 }
 .sm-nav > a[aria-current="page"] {
-  background: #b78be925;
+  background: #b78be92e;
   color: var(--se-text);
+}
+.sm-nav > a[aria-current="page"] svg {
+  color: var(--sm-lavender);
 }
 /* Header and text occupy separate rows. The header never enters the scrollport. */
 .sm-dialog.snow-event-dialog {
@@ -1206,6 +1225,9 @@
     top: 12px;
   }
   .sm-nav > a {
+    flex-direction: row;
+    gap: 8px;
+    min-height: 44px;
     padding-inline: 16px;
     font-size: 15px;
   }

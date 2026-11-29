@@ -596,20 +596,59 @@
   color: #b6b2c1;
 }
 .snow-banner {
+  position: relative;
+  isolation: isolate;
   margin-bottom: 16px;
   display: flex;
   align-items: center;
   gap: 16px;
-  border: 1px solid #50465d;
+  border: 1px solid #8e77b2;
   border-radius: 16px;
-  background: linear-gradient(95deg, #272632, #202129 80%);
+  background:
+    radial-gradient(ellipse at 35% 0, #8c75b247, transparent 75%),
+    linear-gradient(105deg, #453656, #2d293d 70%, #272631);
   color: #ece8f5;
   text-decoration: none;
   overflow: hidden;
   min-height: 82px;
+  height: 84px;
+  box-shadow: inset 0 1px 0 #d1c2ec18;
   padding: 0 22px 0 0;
 }
+.snow-banner::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0;
+  background:
+    radial-gradient(circle at 63% 13%, #e3dcfa 0 1px, transparent 1.7px),
+    radial-gradient(circle at 91% 72%, #c8c7f1 0 1px, transparent 1.5px);
+  animation: snow-banner-starlight 16s ease-in-out infinite;
+}
+@keyframes snow-banner-starlight {
+  0%,
+  70%,
+  100% {
+    opacity: 0.25;
+  }
+  85% {
+    opacity: 0.7;
+  }
+}
+.snow-banner:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .snow-banner::before {
+    animation: none;
+    opacity: 0.45;
+  }
+}
 .snow-banner > img {
+  flex-shrink: 0;
+  mask-image: linear-gradient(to right, #000 72%, transparent);
   object-fit: cover;
   object-position: 85%;
   height: 82px;
@@ -622,16 +661,23 @@
 .snow-banner strong {
   font-size: 15px;
   display: block;
-  font-weight: 650;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  color: #faf5ff;
 }
 .snow-banner small {
   display: block;
   font-size: 12px;
-  color: #b7b0c5;
+  color: #ded5ef;
   margin-top: 3px;
 }
+.snow-banner small > span {
+  display: inline-block;
+  white-space: nowrap;
+}
 .snow-banner-arrow {
-  color: #d0b9ed;
+  flex-shrink: 0;
+  color: #e1d2fa;
   font-size: 23px;
 }
 .snow-banner:hover {
@@ -1131,6 +1177,7 @@
     gap: 11px;
     padding-right: 14px;
     min-height: 84px;
+    height: 86px;
   }
   .snow-banner > img {
     width: 78px;

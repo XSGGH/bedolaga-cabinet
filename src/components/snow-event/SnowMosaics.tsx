@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Link, useLocation, useSearchParams } from 'react-router';
+import { LuPuzzle, LuGamepad2, LuGift, LuRoute } from 'react-icons/lu';
 import type { SnowChapter, SnowState } from '@/api/snowEvent';
 import { PreviewBar } from './SnowEventControls';
 import SnowMosaicPicture from './SnowMosaicPicture';
@@ -20,6 +21,7 @@ const tabs = [
   ['gifts', 'Подарки'],
   ['mine', 'Мой путь'],
 ] as const;
+const tabIcons = { mosaics: LuPuzzle, play: LuGamepad2, gifts: LuGift, mine: LuRoute };
 
 function fragments(count: number) {
   const form = new Intl.PluralRules('ru').select(count);
@@ -266,11 +268,15 @@ export default function SnowMosaics({
         </div>
       </header>
       <nav ref={nav} className="sm-nav" aria-label="Зимнее событие">
-        {tabs.map(([key, label]) => (
-          <Link key={key} to={link(key)} aria-current={tab === key ? 'page' : undefined}>
-            {label}
-          </Link>
-        ))}
+        {tabs.map(([key, label]) => {
+          const Icon = tabIcons[key];
+          return (
+            <Link key={key} to={link(key)} aria-current={tab === key ? 'page' : undefined}>
+              <Icon aria-hidden="true" />
+              <span>{label}</span>
+            </Link>
+          );
+        })}
       </nav>
       {stale && (
         <div className="sm-note sm-update" role="status">

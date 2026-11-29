@@ -14,11 +14,19 @@ export default function SnowEventBanner() {
       <span>
         <strong>Снежный переполох</strong>
         <small>
-          {state.phase === 'upcoming'
-            ? `Зимнее приключение начинается 1 декабря · ${timer.days} д. ${timer.hours} ч.`
-            : state.phase === 'shop_only'
-              ? 'Успейте обменять снежинки до 8 января'
-              : `Ваши снежинки: ${state.progress.balance} · Подарки ждут`}
+          {state.phase === 'upcoming' ? (
+            <>
+              <span>Старт 1 декабря</span>
+              {' · '}
+              <span>
+                {timer.days} д. {timer.hours} ч.
+              </span>
+            </>
+          ) : state.phase === 'shop_only' ? (
+            'Успейте обменять снежинки до 8 января'
+          ) : (
+            `Ваши снежинки: ${state.progress.balance} · Подарки ждут`
+          )}
         </small>
       </span>
       <span aria-hidden="true" className="snow-banner-arrow">
