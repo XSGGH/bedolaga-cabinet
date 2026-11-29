@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { LuPuzzle, LuGamepad2, LuGift, LuRoute } from 'react-icons/lu';
@@ -121,24 +121,39 @@ export default function SnowMosaics({
     }
   }, [requestedTab, selected, chosen, tab, setParams]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const header = root.current;
     const menu = nav.current;
     if (!header || !menu) return;
-    const previewBar = header.querySelector<HTMLElement>('.sw-preview-container');
     const measure = () => {
-      header.style.setProperty('--sm-menu-height', `${menu.offsetHeight}px`);
+      const rect = menu.getBoundingClientRect();
+      const fixed = getComputedStyle(menu).position === 'fixed';
+      // Reserve the actual obstruction, including Telegram's raised bottom edge.
+      // AppShell already provides trailing padding on the document scrollport.
+      const host = header.closest('main');
+      const existing = host ? parseFloat(getComputedStyle(host).paddingBottom) || 0 : 0;
+      const gap = parseFloat(getComputedStyle(header).getPropertyValue('--sm-space')) || 0;
+      const viewportBottom = Math.max(window.innerHeight, document.documentElement.clientHeight);
+      const obstruction = fixed ? Math.max(0, viewportBottom - rect.top) : 0;
+      header.style.setProperty('--sm-menu-height', `${fixed ? rect.height : 0}px`);
       header.style.setProperty(
-        '--sm-preview-height',
-        previewBar ? `${previewBar.offsetHeight + 8}px` : '0px',
+        '--sm-bottom-clearance',
+        `${fixed ? Math.max(0, obstruction + gap - existing) : 0}px`,
       );
     };
     const observer = new ResizeObserver(measure);
     observer.observe(menu);
-    if (previewBar) observer.observe(previewBar);
+    const host = header.closest('main');
+    if (host) observer.observe(host);
+    window.addEventListener('resize', measure);
+    window.visualViewport?.addEventListener('resize', measure);
     measure();
-    return () => observer.disconnect();
-  }, []);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+      window.visualViewport?.removeEventListener('resize', measure);
+    };
+  }, [viewport]);
 
   useEffect(() => {
     for (const item of data.chapters) {

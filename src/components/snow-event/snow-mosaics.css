@@ -1,12 +1,15 @@
 /* Styles scoped to the live event and its isolated preview. */
-.sm-event {
+.sm-event.snow-experience {
   --sm-space: 16px;
   --sm-menu-height: calc(56px + env(safe-area-inset-bottom, 0px));
   width: 100%;
   max-width: 1100px;
   display: flex;
   gap: var(--sm-space);
-  padding-bottom: calc(var(--sm-menu-height) + var(--sm-space));
+  padding-bottom: var(
+    --sm-bottom-clearance,
+    calc(var(--sm-menu-height) + max(0px, 100dvh - var(--sm-viewport, 100dvh)) + var(--sm-space))
+  );
 }
 .sm-event h1,
 .sm-event h2,
@@ -868,8 +871,7 @@
   font-weight: 400;
 }
 .sm-event > .sw-preview-container {
-  position: sticky;
-  top: calc(64px + var(--sm-safe-top, env(safe-area-inset-top, 0px)));
+  position: static;
   z-index: 25;
   display: flex;
   align-items: center;
@@ -1209,7 +1211,7 @@
   }
 }
 @media (min-width: 1024px) {
-  .sm-event {
+  .sm-event.snow-experience {
     padding-bottom: 0;
   }
   .sm-nav {
