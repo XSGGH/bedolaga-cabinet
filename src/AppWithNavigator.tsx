@@ -133,6 +133,16 @@ function TelegramBackButton() {
       closeTelegramApp();
       return;
     }
+    // The seasonal reader is a portal, not a route. Native Back must dismiss
+    // the top dialog before navigating away from the event. A disabled close
+    // keeps a pending reward operation protected, just like Escape.
+    const snowClose = document.querySelector<HTMLButtonElement>(
+      '.sm-dialog[data-state="open"] .sm-close',
+    );
+    if (snowClose) {
+      snowClose.click();
+      return;
+    }
     // Real in-app history (depth > 0): a normal back. Otherwise we were opened
     // directly on this route via a deep-link — navigate(-1) is a no-op, so fall
     // back to a sensible parent route instead.

@@ -11,6 +11,7 @@ import { hasSubscription } from './snowPresentation';
 import { giftNames } from './snowGiftNames';
 import { nounFor } from './snowGrammar';
 import { useSnowPairs } from './useSnowPairs';
+import { useSnowViewport } from './useSnowViewport';
 
 const tabs = [
   ['mosaics', 'Мозаики'],
@@ -40,6 +41,7 @@ export default function SnowMosaics({
   setPreviewOpen: (open: boolean) => void;
 }) {
   const data = state.mosaics;
+  const viewport = useSnowViewport();
   const { pathname } = useLocation();
   const [params, setParams] = useSearchParams();
   const requestedTab = params.get('tab');
@@ -212,7 +214,11 @@ export default function SnowMosaics({
   );
 
   return (
-    <section ref={root} className="snow-page snow-experience snow-village sm-event">
+    <section
+      ref={root}
+      style={viewport}
+      className="snow-page snow-experience snow-village sm-event"
+    >
       {preview && (
         <PreviewBar
           state={state}

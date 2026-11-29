@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { useSnowViewport } from './useSnowViewport';
 
 export function SnowHeading({
   title,
@@ -40,6 +41,7 @@ export function SnowDialog({
   returnTo?: () => HTMLElement | null;
 }) {
   const opener = useRef<HTMLElement | null>(null);
+  const viewport = useSnowViewport();
   const heading = useRef<HTMLHeadingElement>(null);
   return (
     <Dialog.Portal>
@@ -47,6 +49,7 @@ export function SnowDialog({
       <Dialog.Content
         className={`snow-dialog snow-event-dialog sm-dialog ${className}`}
         data-reader={reader || undefined}
+        style={viewport}
         aria-describedby={undefined}
         onOpenAutoFocus={(event) => {
           opener.current =

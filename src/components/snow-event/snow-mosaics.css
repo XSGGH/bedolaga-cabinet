@@ -62,6 +62,28 @@
   border: 1px solid var(--se-border);
   background: var(--se-panel);
 }
+.sm-event .sm-heading h1 {
+  color: var(--text-primary);
+  letter-spacing: -0.025em;
+  text-shadow: 0 2px 20px #b285e81c;
+}
+.sm-event .sm-heading > a {
+  border-color: var(--accent-border);
+  color: var(--se-gold);
+}
+.sm-event .sm-section-title {
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--se-gold);
+}
+.sm-event .sm-route-head,
+.sm-event .sm-journal-intro {
+  background: radial-gradient(ellipse at 100% 0, #b285e80c, transparent 70%);
+}
+.sm-event {
+  margin-inline: auto;
+  padding-inline: max(0px, calc(var(--sm-safe-left, 0px) - 16px))
+    max(0px, calc(var(--sm-safe-right, 0px) - 16px));
+}
 .sm-layout {
   display: grid;
   gap: var(--sm-space);
@@ -546,7 +568,7 @@
 }
 .sm-event > .sw-preview-container {
   position: sticky;
-  top: calc(64px + env(safe-area-inset-top, 0px));
+  top: calc(64px + var(--sm-safe-top, env(safe-area-inset-top, 0px)));
   z-index: 25;
   display: flex;
   align-items: center;
@@ -567,11 +589,12 @@
   position: fixed;
   z-index: 60;
   inset: auto 0 0;
+  bottom: max(0px, calc(100dvh - var(--sm-viewport, 100dvh)));
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 3px;
-  padding: 5px max(6px, env(safe-area-inset-right, 0px))
-    calc(5px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
+  padding: 5px max(6px, var(--sm-safe-right, 0px)) calc(5px + var(--sm-safe-bottom, 0px))
+    max(6px, var(--sm-safe-left, 0px));
   border-top: 1px solid var(--se-border);
   background: #22222b;
 }
@@ -592,6 +615,11 @@
 }
 /* Header and text occupy separate rows. The header never enters the scrollport. */
 .sm-dialog.snow-event-dialog {
+  top: calc(
+    var(--sm-safe-top, 0px) +
+    (var(--sm-viewport, 100dvh) - var(--sm-safe-top, 0px) - var(--sm-safe-bottom, 0px)) /
+    2
+  );
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -599,7 +627,12 @@
   padding: 0;
   width: min(520px, calc(100% - 32px));
   max-width: none;
-  max-height: calc(100dvh - 40px);
+  max-height: calc(
+    var(--sm-viewport, 100dvh) -
+    var(--sm-safe-top, 0px) -
+    var(--sm-safe-bottom, 0px) -
+    40px
+  );
   background: var(--sm-paper);
   border: 1px solid var(--sm-line);
   border-radius: var(--sm-radius);
@@ -616,7 +649,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px var(--sm-pad);
-  background: var(--sm-paper);
+  background: linear-gradient(110deg, #b285e80c, transparent), var(--sm-paper);
   border-bottom: 1px solid var(--sm-line);
 }
 .sm-dialog-head > div {
@@ -653,7 +686,7 @@
   flex-shrink: 0;
 }
 .sm-dialog .sm-story-text {
-  max-inline-size: 58ch;
+  max-inline-size: 52ch;
   margin-inline: auto;
 }
 .sm-dialog .sm-story-text p {
@@ -801,20 +834,22 @@
     inset: auto 0 0;
     transform: none;
     width: 100%;
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 8px);
+    bottom: max(0px, calc(100dvh - var(--sm-viewport, 100dvh)));
+    max-height: calc(var(--sm-viewport, 100dvh) - var(--sm-safe-top, 0px) - 8px);
     border-radius: var(--sm-radius) var(--sm-radius) 0 0;
-    padding: 0 max(0px, env(safe-area-inset-right)) 0 max(0px, env(safe-area-inset-left));
+    padding: 0 var(--sm-safe-right, 0px) 0 var(--sm-safe-left, 0px);
   }
   .sm-dialog.snow-event-dialog[data-reader] {
-    inset: 0;
-    height: 100dvh;
-    max-height: 100dvh;
+    inset: 0 0 auto;
+    height: var(--sm-viewport, 100dvh);
+    max-height: var(--sm-viewport, 100dvh);
     border: 0;
     border-radius: 0;
-    padding-top: env(safe-area-inset-top, 0px);
+    padding-top: var(--sm-safe-top, env(safe-area-inset-top, 0px));
+    box-sizing: border-box;
   }
   .sm-dialog-scroll {
-    padding-bottom: calc(var(--sm-pad) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--sm-pad) + var(--sm-safe-bottom, env(safe-area-inset-bottom, 0px)));
   }
   .sm-dialog :is(select, input:not([type="radio"])) {
     font-size: 16px;
