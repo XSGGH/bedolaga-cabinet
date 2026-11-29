@@ -244,7 +244,10 @@ export default function SnowMosaics({
         >
           ←
         </Link>
-        <h1>Снежный переполох</h1>
+        <div className="sm-event-title">
+          <span className="sm-eyebrow">Путешествие Снежка · семь планет</span>
+          <h1>Снежный переполох</h1>
+        </div>
       </header>
       <nav ref={nav} className="sm-nav" aria-label="Зимнее событие">
         {tabs.map(([key, label]) => (
@@ -284,12 +287,28 @@ export default function SnowMosaics({
               <figure className="sm-world-art">
                 <SnowMosaicPicture key={chapter.id} chapter={chapter} preview={preview} />
                 <figcaption className="sm-progress">
+                  <div className="sm-journey-progress">
+                    <span className="sm-eyebrow">{chapter.planet} · общая мозаика</span>
+                    <strong>
+                      {chapter.count}
+                      <span> / {chapter.total}</span>
+                    </strong>
+                  </div>
+                  <div className="sm-fragment-trail" aria-hidden="true">
+                    {Array.from({ length: 12 }, (_, index) => (
+                      <span
+                        key={index}
+                        data-lit={chapter.count / chapter.total >= (index + 1) / 12 || undefined}
+                      />
+                    ))}
+                  </div>
                   <span>
                     {chapter.count === chapter.total
                       ? 'Мозаика собрана'
                       : `До открытия главы — ${chapter.total - chapter.count} ${fragments(chapter.total - chapter.count)}`}
                   </span>
                   <progress
+                    className="sr-only"
                     value={chapter.count}
                     max={chapter.total}
                     aria-label={`Мозаика планеты ${chapter.planet}`}
