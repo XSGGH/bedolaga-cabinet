@@ -33,6 +33,8 @@ export interface SummaryServer {
 }
 export interface StatusSummary {
   monitoringDown?: boolean;
+  lastCheckTs?: number;
+  pollInterval?: number;
   servers: SummaryServer[];
 }
 export interface StatusEvent {
@@ -54,84 +56,98 @@ export interface StatusEvents {
 
 export const statePresentation: Record<ServerState, { label: string; color: string }> = {
   up: { label: 'Работает', color: 'rgb(var(--color-success-400))' },
-  maintenance: { label: 'Технические работы', color: 'rgb(var(--color-warning-400))' },
+  maintenance: { label: 'Технические работы', color: 'var(--accent-text)' },
   degraded: { label: 'Нестабильная работа', color: '#fb923c' },
   down: { label: 'Недоступен', color: 'rgb(var(--color-critical-500))' },
   unknown: { label: 'Нет данных', color: 'rgb(var(--color-dark-400))' },
 };
 
-/** Current availability only. Historical uptime and load never define health. */
+/** Match the upstream monitoring timeout: three poll intervals plus a minute. */
+export function statusIsFresh(
+  data: PublicStatus,
+  summary?: StatusSummary,
+  now = Date.now() / 1000,
+) {
+  const age = now - (data.updated ?? 0);
+  const interval = summary?.pollInterval;
+  const maxAge = typeof interval === 'number' && interval > 0 ? 3 * interval + 60 : 300;
+  return !!data.updated && age >= -60 && age <= maxAge && !summary?.monitoringDown;
+}
+
+/** Availability, maintenance and load are independent signals. */
 export function normalizeStatus(
   data: PublicStatus,
   summary?: StatusSummary,
   detailsUnavailable = false,
 ) {
+  const now = Date.now() / 1000;
+  const fresh = statusIsFresh(data, summary, now);
+  const summaryFresh =
+    !summary?.lastCheckTs ||
+    now - summary.lastCheckTs <= Math.max(300, 3 * (summary.pollInterval || 60) + 60);
   const servers = data.servers.map((server) => {
-    // Summary adds group health, but may be a different cache generation. Never
-    // attach details from a contradictory availability/maintenance snapshot.
-    const detail = summary?.servers.find(
-      (s) =>
-        s.kind === 'server' &&
-        s.name === server.name &&
-        s.online === server.online &&
-        s.maintenance === (server.maintenance === true),
-    );
+    const detail = summaryFresh
+      ? summary?.servers.find((s) => s.kind === 'server' && s.name === server.name)
+      : undefined;
+    const source =
+      detail && summary?.lastCheckTs && summary.lastCheckTs >= (data.updated ?? 0)
+        ? detail
+        : server;
+    const aligned =
+      detail && detail.online === source.online && detail.maintenance === !!source.maintenance;
+    const maintenance = source.maintenance === true && (!detail?.maintTo || detail.maintTo > now);
     let state: ServerState = 'unknown';
-    if (server.maintenance === true) state = 'maintenance';
-    else if (summary?.monitoringDown) state = 'unknown';
-    else if (server.online === false) state = 'down';
-    else if (server.online === true) {
-      state =
-        detail &&
-        Number.isInteger(detail.members) &&
-        Number.isInteger(detail.membersOnline) &&
-        (detail.membersOnline ?? 0) > 0 &&
-        (detail.membersOnline ?? 0) < (detail.members ?? 0)
-          ? 'degraded'
-          : 'up';
+    if (fresh) {
+      if (maintenance) state = 'maintenance';
+      else if (source.online === false) state = 'down';
+      else if (source.online === true) {
+        state =
+          aligned &&
+          Number.isInteger(detail.members) &&
+          Number.isInteger(detail.membersOnline) &&
+          (detail.membersOnline ?? 0) < (detail.members ?? 0)
+            ? 'degraded'
+            : 'up';
+      }
     }
-    return { ...server, state, maintTo: detail?.maintTo };
+    return { ...server, state, maintTo: maintenance ? detail?.maintTo : undefined };
   });
   const counts = { up: 0, maintenance: 0, degraded: 0, down: 0, unknown: 0 };
   for (const server of servers) counts[server.state]++;
-  const active = servers.length - counts.maintenance;
-  // The aggregate also counts website checks; its degraded flag cannot mark
-  // healthy VPN directions as unstable. A contradictory all-down flag stays
-  // neutral. Missing measurements never produce an all-green summary.
   const state: ServerState = counts.down
     ? 'down'
     : counts.degraded
       ? 'degraded'
-      : detailsUnavailable ||
-          counts.unknown ||
-          !servers.length ||
-          (data.status === 'down' && active > 0)
-        ? 'unknown'
-        : counts.maintenance
-          ? 'maintenance'
+      : counts.maintenance
+        ? 'maintenance'
+        : !fresh || detailsUnavailable || !summaryFresh || counts.unknown || !servers.length
+          ? 'unknown'
           : 'up';
+  const allDown = servers.length > 0 && counts.down === servers.length;
   const headline =
     state === 'down'
-      ? counts.down === servers.length
-        ? 'Серверы недоступны'
-        : 'Обнаружены проблемы'
+      ? allDown
+        ? 'Сервисы временно недоступны'
+        : 'Частичное нарушение работы'
       : state === 'degraded'
-        ? 'Обнаружены проблемы'
+        ? 'Частичное нарушение работы'
         : state === 'maintenance'
-          ? 'Проводятся технические работы'
+          ? 'Технические работы'
           : state === 'unknown'
-            ? 'Не удалось обновить статус серверов'
-            : 'Все серверы работают штатно';
-  const verb = (count: number, singular: string, plural: string) =>
-    new Intl.PluralRules('ru').select(count) === 'one' ? singular : plural;
-  const parts = [
-    counts.up ? `${counts.up} ${verb(counts.up, 'работает', 'работают')}` : '',
-    counts.maintenance ? `${counts.maintenance} на обслуживании` : '',
-    counts.degraded
-      ? `${counts.degraded} ${verb(counts.degraded, 'работает', 'работают')} нестабильно`
+            ? 'Уточняем состояние сервисов'
+            : 'Всё работает штатно';
+  const names = (kind: ServerState) =>
+    servers
+      .filter((s) => s.state === kind)
+      .map((s) => s.name.replace(/^\[📡\]\s*/, ''))
+      .join(', ');
+  const problems = [
+    counts.maintenance ? `Проводятся технические работы — ${names('maintenance')}.` : '',
+    counts.down ? `Временно недоступны — ${names('down')}.` : '',
+    counts.degraded ? `Возможны проблемы с подключением — ${names('degraded')}.` : '',
+    counts.unknown || state === 'unknown'
+      ? 'Часть актуальных данных мониторинга пока недоступна.'
       : '',
-    counts.down ? `${counts.down} ${verb(counts.down, 'недоступен', 'недоступны')}` : '',
-    counts.unknown ? `${counts.unknown} без данных` : '',
   ].filter(Boolean);
   return {
     servers,
@@ -139,10 +155,27 @@ export function normalizeStatus(
     state,
     headline,
     color:
-      statePresentation[state === 'down' && counts.down < servers.length ? 'degraded' : state]
-        .color,
-    description:
-      state === 'up' ? `${counts.up} из ${servers.length} серверов доступны` : parts.join(' · '),
+      state === 'maintenance'
+        ? 'var(--accent-text)'
+        : statePresentation[state === 'down' && !allDown ? 'degraded' : state].color,
+    description: problems.join(' '),
+  };
+}
+
+export function loadPresentation(value: unknown, fresh: boolean, hasSamples: boolean) {
+  if (
+    !fresh ||
+    !hasSamples ||
+    typeof value !== 'number' ||
+    !Number.isFinite(value) ||
+    value < 0 ||
+    value > 100
+  )
+    return { label: 'Уточняем', tone: 'unknown', value: null };
+  return {
+    label: value < 40 ? 'Низкая' : value < 70 ? 'Умеренная' : value < 85 ? 'Повышенная' : 'Высокая',
+    tone: value < 40 ? 'up' : value < 70 ? 'info' : value < 85 ? 'degraded' : 'down',
+    value,
   };
 }
 

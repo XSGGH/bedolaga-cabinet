@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { LuSmartphone } from 'react-icons/lu';
 import { ChevronRightIcon, CloseIcon } from '@/components/icons';
 import {
   checkTime,
@@ -23,9 +24,11 @@ const TONES = {
 export default function MobileCoverage({
   mobile,
   progress,
+  compactStatus,
 }: {
   mobile: MobileStatus;
   progress?: MobileProgress;
+  compactStatus?: { text: string; color: string };
 }) {
   const model = coverageModel(mobile, progress);
   const checkedAt = checkTime(model.at);
@@ -48,17 +51,38 @@ export default function MobileCoverage({
       <Dialog.Trigger asChild>
         <button
           type="button"
-          aria-label={summary}
-          className="flex w-full min-w-0 items-center justify-between gap-3 rounded-xl border border-line bg-elevated px-3 py-3 text-left transition-colors hover:border-line-strong hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
+          aria-label={
+            compactStatus ? `Мобильные сети: ${compactStatus.text}. Открыть подробности` : summary
+          }
+          className={
+            compactStatus
+              ? 'services-row services-mobile'
+              : 'flex w-full min-w-0 items-center justify-between gap-3 rounded-xl border border-line bg-elevated px-3 py-3 text-left transition-colors hover:border-line-strong hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400'
+          }
         >
-          <span className="min-w-0 space-y-1">
-            <span className="block text-xs font-medium text-dark-200">Мобильные сети</span>
-            <span className={`block text-sm font-semibold leading-snug ${TONES[model.tone]}`}>
-              {headline}
-            </span>
-            <span className="block text-xs leading-relaxed text-dark-300">{caption}</span>
-          </span>
-          <ChevronRightIcon className="h-4 w-4 shrink-0 text-accent-300" />
+          {compactStatus ? (
+            <>
+              <span className="services-label">
+                <LuSmartphone aria-hidden="true" />
+                Мобильные сети
+              </span>
+              <span className="services-value" style={{ color: compactStatus.color }}>
+                {compactStatus.text}
+                <ChevronRightIcon className="h-4 w-4" />
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="min-w-0 space-y-1">
+                <span className="block text-xs font-medium text-dark-200">Мобильные сети</span>
+                <span className={`block text-sm font-semibold leading-snug ${TONES[model.tone]}`}>
+                  {headline}
+                </span>
+                <span className="block text-xs leading-relaxed text-dark-300">{caption}</span>
+              </span>
+              <ChevronRightIcon className="h-4 w-4 shrink-0 text-accent-300" />
+            </>
+          )}
         </button>
       </Dialog.Trigger>
 
