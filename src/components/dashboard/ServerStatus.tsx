@@ -105,7 +105,8 @@ function LoadChart({ values, id }: { values: number[]; id: string }) {
 }
 
 export default function ServerStatus() {
-  const [open, setOpen] = useState(false);
+  const [serversOpen, setServersOpen] = useState(false);
+  const [loadOpen, setLoadOpen] = useState(false);
   const id = useId();
   const statusQuery = useQuery({
     queryKey: ['server-status'],
@@ -198,28 +199,22 @@ export default function ServerStatus() {
   const load = loadPresentation(data.load?.now, fresh, series.length > 0);
   return (
     <section className="services-status" aria-label="Статус сервисов">
-      <h2>
-        <button
-          className="services-heading"
-          type="button"
-          aria-expanded={open}
-          aria-controls={`services-details-${id}`}
-          onClick={() => setOpen((value) => !value)}
-        >
-          <LuActivity aria-hidden="true" />
-          <span>Статус сервисов</span>
-          <LuChevronDown
-            aria-hidden="true"
-            className={open ? 'services-chevron is-open' : 'services-chevron'}
-          />
-        </button>
+      <h2 className="services-heading">
+        <LuActivity aria-hidden="true" />
+        <span>Статус сервисов</span>
       </h2>
       <div role="status" className="services-health" style={{ color }}>
         <Icon aria-hidden="true" />
         <span>{headline}</span>
       </div>
       {note && <p className="services-note">{note}</p>}
-      <div className="services-row">
+      <button
+        type="button"
+        className="services-row services-toggle"
+        aria-expanded={serversOpen}
+        aria-controls={`services-details-${id}`}
+        onClick={() => setServersOpen((value) => !value)}
+      >
         <span className="services-label">
           <LuGlobe aria-hidden="true" />
           Серверы
@@ -228,67 +223,88 @@ export default function ServerStatus() {
           {fresh && model.servers.length
             ? `${model.counts.up} из ${model.servers.length} доступны`
             : 'Уточняем'}
+          <LuChevronDown
+            aria-hidden="true"
+            className={serversOpen ? 'services-chevron is-open' : 'services-chevron'}
+          />
         </span>
-      </div>
-      <div id={`services-details-${id}`} hidden={!open} className="services-locations">
-        {model.servers.map((server) => {
-          const special = !!server.mobile || /белые списки/i.test(server.name);
-          const plural = special || /^(нидерланды|сша|оаэ)$/i.test(server.name);
-          const up = plural
-            ? 'Доступны'
-            : server.cc === 'sg' || server.cc === 'kz'
-              ? 'Доступен'
-              : 'Доступна';
-          const label =
-            server.state === 'up'
-              ? up
-              : server.state === 'maintenance'
-                ? 'Техработы'
-                : server.state === 'degraded'
-                  ? 'Нестабильно'
-                  : server.state === 'down'
-                    ? plural
-                      ? 'Недоступны'
-                      : up === 'Доступен'
-                        ? 'Недоступен'
-                        : 'Недоступна'
-                    : 'Уточняем';
-          const flag = /^[a-z]{2}$/i.test(server.cc ?? '')
-            ? [...server.cc!.toUpperCase()]
-                .map((c) => String.fromCodePoint(c.charCodeAt(0) + 127397))
-                .join('')
-            : '';
-          return (
-            <div key={server.name} className="services-row">
-              <span className="services-label">
-                {special ? (
-                  <LuShield aria-hidden="true" />
-                ) : flag ? (
-                  <span className="services-flag" aria-hidden="true">
-                    {flag}
+      </button>
+      <div
+        id={`services-details-${id}`}
+        className="services-disclosure"
+        data-open={serversOpen}
+        aria-hidden={!serversOpen}
+      >
+        <div>
+          <div className="services-locations">
+            {model.servers.map((server) => {
+              const special = !!server.mobile || /белые списки/i.test(server.name);
+              const plural = special || /^(нидерланды|сша|оаэ)$/i.test(server.name);
+              const up = plural
+                ? 'Доступны'
+                : server.cc === 'sg' || server.cc === 'kz'
+                  ? 'Доступен'
+                  : 'Доступна';
+              const label =
+                server.state === 'up'
+                  ? up
+                  : server.state === 'maintenance'
+                    ? 'Техработы'
+                    : server.state === 'degraded'
+                      ? 'Нестабильно'
+                      : server.state === 'down'
+                        ? plural
+                          ? 'Недоступны'
+                          : up === 'Доступен'
+                            ? 'Недоступен'
+                            : 'Недоступна'
+                        : 'Уточняем';
+              const flag = /^[a-z]{2}$/i.test(server.cc ?? '')
+                ? [...server.cc!.toUpperCase()]
+                    .map((c) => String.fromCodePoint(c.charCodeAt(0) + 127397))
+                    .join('')
+                : '';
+              return (
+                <div key={server.name} className="services-row">
+                  <span className="services-label">
+                    {special ? (
+                      <LuShield aria-hidden="true" />
+                    ) : flag ? (
+                      <span className="services-flag" aria-hidden="true">
+                        {flag}
+                      </span>
+                    ) : (
+                      <LuGlobe aria-hidden="true" />
+                    )}
+                    <span>{server.name.replace(/^\[📡\]\s*/, '')}</span>
                   </span>
-                ) : (
-                  <LuGlobe aria-hidden="true" />
-                )}
-                <span>{server.name.replace(/^\[📡\]\s*/, '')}</span>
-              </span>
-              <span
-                className="services-badge"
-                style={{ color: statePresentation[server.state].color }}
-              >
-                {label}
-              </span>
-            </div>
-          );
-        })}
-        {!model.servers.length && <p className="services-note">Список локаций пока недоступен.</p>}
+                  <span
+                    className="services-badge"
+                    style={{ color: statePresentation[server.state].color }}
+                  >
+                    {label}
+                  </span>
+                </div>
+              );
+            })}
+            {!model.servers.length && (
+              <p className="services-note">Список локаций пока недоступен.</p>
+            )}
+          </div>
+        </div>
       </div>
       <MobileCoverage
         mobile={mobile ?? { ok: 0, total: 0 }}
         progress={data.mobileNodes}
         compactStatus={{ text: mobileLabel, color: colors[mobileState] }}
       />
-      <div className="services-row">
+      <button
+        type="button"
+        className="services-row services-toggle"
+        aria-expanded={loadOpen}
+        aria-controls={`services-history-${id}`}
+        onClick={() => setLoadOpen((value) => !value)}
+      >
         <span className="services-label">
           <LuGauge aria-hidden="true" />
           Нагрузка
@@ -301,9 +317,22 @@ export default function ServerStatus() {
             {load.label}
           </span>
           {load.value !== null && <span className="services-percent">{load.value}%</span>}
+          <LuChevronDown
+            aria-hidden="true"
+            className={loadOpen ? 'services-chevron is-open' : 'services-chevron'}
+          />
         </span>
+      </button>
+      <div
+        id={`services-history-${id}`}
+        className="services-disclosure"
+        data-open={loadOpen}
+        aria-hidden={!loadOpen}
+      >
+        <div>
+          <LoadChart values={fresh ? series : []} id={`services-load-${id}`} />
+        </div>
       </div>
-      {open && <LoadChart values={fresh ? series : []} id={`services-load-${id}`} />}
     </section>
   );
 }
